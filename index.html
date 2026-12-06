@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رحلة المستكشف | ملخص وأسئلة الدراسات الاجتماعية - 3 ثانوي فني</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Top Navigation & Player HUD -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <button class="brand" id="btn-home" title="العودة للرئيسية">
+        <span class="brand-logo">🧭</span>
+        <div class="brand-text">
+          <span class="brand-title">رحلة المستكشف</span>
+          <span class="brand-sub">الدراسات الاجتماعية • الصف الثالث الثانوي الفني</span>
+        </div>
+      </button>
+
+      <div class="hud-pills">
+        <div class="hud-pill xp-pill" title="مجموع نقاط الخبرة">
+          <span class="hud-icon">⭐</span>
+          <span id="hud-xp">0</span>
+          <span class="hud-label">نقطة</span>
+        </div>
+        <div class="hud-pill streak-pill" title="سلسلة الإجابات الصحيحة المتتالية">
+          <span class="hud-icon">🔥</span>
+          <span id="hud-streak">0</span>
+          <span class="hud-label">حماس</span>
+        </div>
+        <div class="hud-pill rank-pill" title="رتبتك الحالية">
+          <span class="hud-icon" id="hud-rank-icon">🌱</span>
+          <span id="hud-rank">مستكشف مبتدئ</span>
+        </div>
+        <button class="icon-btn" id="btn-sound" title="تفعيل/كتم المؤثرات الصوتية" aria-label="الصوت">🔊</button>
+        <button class="icon-btn" id="btn-theme" title="تبديل الوضع الليلي/النهاري" aria-label="المظهر">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== HOME / DASHBOARD VIEW ==================== -->
+    <section id="view-home" class="view active">
+      <div class="hero-card">
+        <div class="hero-content">
+          <div class="hero-badge">الوحدة الخامسة • الثروات المعدنية والنقل والطاقة</div>
+          <h1>مرحباً يا <span id="student-name-display" class="highlight-name">بطل الدراسات</span>! 🚀</h1>
+          <p class="hero-desc">
+            هنا ملخص أول <strong>10 دروس</strong> في المنهج داخل قالب تفاعلي شيّق يجمع بين
+            <strong>الاختياري، صح وخطأ، صوّب الخطأ، أكمل، والأسئلة المقالية (بم تفسر / ما النتائج / دلل / قارن)</strong>
+            مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات!
+          </p>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btn-marathon">
+              <span>⚡</span> ابدأ الماراثون الشامل (تحدي الـ 10 دروس)
+            </button>
+            <button class="btn btn-secondary" id="btn-mistakes">
+              <span>🎯</span> بنك الأخطاء للمراجعة (<span id="mistakes-count">0</span>)
+            </button>
+            <button class="btn btn-ghost" id="btn-edit-name">
+              <span>✏️</span> غيّر اسمك
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-stats-box">
+          <div class="progress-ring-wrap">
+            <svg class="progress-ring" width="136" height="136" viewBox="0 0 136 136">
+              <circle class="ring-bg" cx="68" cy="68" r="56" />
+              <circle class="ring-fill" id="overall-ring" cx="68" cy="68" r="56" />
+            </svg>
+            <div class="ring-center">
+              <strong id="overall-percent">0%</strong>
+              <span>إتقان المنهج</span>
+            </div>
+          </div>
+          <div class="mini-stats">
+            <div><strong id="stat-answered">0</strong><span>سؤال محلول</span></div>
+            <div><strong id="stat-correct">0</strong><span>إجابة صحيحة</span></div>
+            <div><strong id="stat-badges">0/10</strong><span>أوسمة الدروس</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Section Header -->
+      <div class="section-header">
+        <div>
+          <h2>🗺️ محطات الرحلة (الدروس العشرة الأولى)</h2>
+          <p>اختر أي درس لتفتح تحدي الأسئلة المتنوعة أو تقرأ بطاقة التلخيص السريع أولاً</p>
+        </div>
+        <button class="btn btn-danger-outline" id="btn-reset-progress">🔄 إعادة ضبط التقدم</button>
+      </div>
+
+      <!-- 10 Lessons Grid -->
+      <div class="lessons-grid" id="lessons-grid"></div>
+    </section>
+
+    <!-- ==================== QUIZ / LESSON VIEW ==================== -->
+    <section id="view-quiz" class="view">
+      <div class="quiz-top-bar">
+        <button class="btn btn-ghost" id="btn-back-home">⬅️ العودة للخريطة</button>
+        <div class="quiz-lesson-info">
+          <span class="quiz-lesson-badge" id="quiz-mode-badge">الدرس الأول</span>
+          <h2 id="quiz-lesson-title">التوزيع الجغرافي للمعادن في مصر</h2>
+        </div>
+        <button class="btn btn-amber" id="btn-open-summary">📖 بطاقة التلخيص السريع</button>
+      </div>
+
+      <!-- Question Type Filter & Progress -->
+      <div class="quiz-controls-card">
+        <div class="type-filters" id="type-filters">
+          <button class="filter-chip active" data-type="all">الكل</button>
+          <button class="filter-chip" data-type="mcq">اختر</button>
+          <button class="filter-chip" data-type="tf">صح أم خطأ</button>
+          <button class="filter-chip" data-type="correct">صوّب الخطأ</button>
+          <button class="filter-chip" data-type="fill">أكمل</button>
+          <button class="filter-chip" data-type="essay">مقالي (بم تفسر/دلل/نتائج)</button>
+        </div>
+
+        <div class="quiz-progress-row">
+          <div class="quiz-progress-meta">
+            <span>السؤال <strong id="q-current-num">1</strong> من <strong id="q-total-num">12</strong></span>
+            <span class="combo-badge" id="combo-badge" hidden>🔥 مضاعف الحماس x<span id="combo-val">2</span></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="quiz-progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="q-dots" id="q-dots"></div>
+        </div>
+      </div>
+
+      <!-- Active Question Card -->
+      <div class="question-stage" id="question-stage">
+        <div class="question-card" id="question-card">
+          <div class="q-header">
+            <span class="q-type-tag" id="q-type-tag">اختيار من متعدد</span>
+            <span class="q-points-tag" id="q-points-tag">+15 نقطة</span>
+          </div>
+
+          <h3 class="q-prompt" id="q-prompt">نص السؤال هنا...</h3>
+
+          <!-- Dynamic Answer Area -->
+          <div class="q-input-area" id="q-input-area"></div>
+
+          <!-- Hint Area -->
+          <div class="q-hint-wrap" id="q-hint-wrap" hidden>
+            <button class="btn-link" id="btn-show-hint">💡 أحتاج تلميحاً بسيطاً</button>
+            <p class="hint-box" id="hint-box" hidden></p>
+          </div>
+
+          <!-- Evaluation Feedback Box -->
+          <div class="feedback-box" id="feedback-box" hidden></div>
+
+          <!-- Navigation Footer -->
+          <div class="q-footer">
+            <button class="btn btn-ghost" id="btn-prev-q">السابق</button>
+            <div class="q-footer-right">
+              <button class="btn btn-primary" id="btn-check-q" hidden>✔️ قيّم إجابتي</button>
+              <button class="btn btn-success" id="btn-next-q" hidden>السؤال التالي ⬅️</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lesson Completion Card -->
+      <div class="completion-card" id="completion-card" hidden>
+        <div class="completion-emoji" id="completion-emoji">🏆</div>
+        <h2 id="completion-title">أحسنت يا بطل! أتممت المحطة بنجاح!</h2>
+        <p id="completion-sub">تم تقييم جميع الأسئلة وتسجيل نتيجتك في سجل المستكشف.</p>
+        <div class="completion-metrics">
+          <div class="metric-box">
+            <strong id="comp-score">0 / 0</strong>
+            <span>الإجابات الصحيحة</span>
+          </div>
+          <div class="metric-box">
+            <strong id="comp-percent">0%</strong>
+            <span>نسبة الإتقان</span>
+          </div>
+          <div class="metric-box">
+            <strong id="comp-xp">+0</strong>
+            <span>نقاط مكتسبة</span>
+          </div>
+        </div>
+        <div class="completion-actions">
+          <button class="btn btn-primary" id="btn-retry-lesson">🔁 أعد المحاولة لرفع درجتك</button>
+          <button class="btn btn-amber" id="btn-next-lesson">🚀 انتقل للدرس التالي</button>
+          <button class="btn btn-secondary" id="btn-comp-home">🗺️ العودة للخريطة</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== QUICK SUMMARY MODAL ==================== -->
+  <div class="modal-overlay" id="summary-modal" hidden>
+    <div class="modal-dialog summary-dialog" role="dialog" aria-modal="true" aria-labelledby="summary-modal-title">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">تلخيص مركز للمذاكرة السريعة</span>
+          <h3 id="summary-modal-title">ملخص الدرس</h3>
+        </div>
+        <button class="modal-close" id="btn-close-summary" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="summary-modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btn-start-from-summary">🚀 جاهز لحل الأسئلة!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== NAME MODAL ==================== -->
+  <div class="modal-overlay" id="name-modal" hidden>
+    <div class="modal-dialog small-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3>✏️ اسم المستكشف</h3>
+        <button class="modal-close" id="btn-close-name" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">اكتب اسمك ليظهر في لوحة الشرف والتحديات:</p>
+        <input type="text" id="input-student-name" class="text-input" placeholder="مثال: أحمد محمد" maxlength="30" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btn-save-name">حفظ الاسم</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>مقرر الدراسات الاجتماعية • الصف الثالث الثانوي الفني (مدارس التكنولوجيا التطبيقية) • الوحدة الخامسة: أول 10 دروس<br>
+        عمل الطالب : علي محمد علي عبد المجيد • فصل : 3/4 • تحت اشراف :أ/رندا الجندي
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/audio.js"></script>
+  <script src="js/lessons-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
