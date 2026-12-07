@@ -257,31 +257,50 @@
   function openSummaryModal(lessonId) {
     const lesson = LESSONS.find((l) => l.id === lessonId);
     if (!lesson) return;
+
     $('#summary-modal-title').textContent = `${lesson.number}: ${lesson.title}`;
     const body = $('#summary-modal-body');
-    body.innerHTML = '';
+    const branchIcons = ['🧭', '📍', '⛏️', '📚', '🌍', '⚙️'];
+    const branchColors = ['blue', 'purple', 'orange', 'green', 'pink', 'teal'];
 
-    lesson.summary.sections.forEach((sec) => {
-      const box = document.createElement('div');
-      box.className = 'summary-section';
-      box.innerHTML = `
-        <h4>${escapeHtml(sec.heading)}</h4>
-        <ul>${sec.points.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
-      `;
-      body.appendChild(box);
-    });
-
-    if (lesson.summary.keyFacts && lesson.summary.keyFacts.length) {
-      const factsBox = document.createElement('div');
-      factsBox.className = 'summary-section';
-      factsBox.innerHTML = `
-        <h4>📌 أرقام وحقائق ذهبية للمراجعة السريعة</h4>
-        <div class="summary-facts-grid">
-          ${lesson.summary.keyFacts.map((f) => `<span class="fact-chip">${escapeHtml(f)}</span>`).join('')}
+    body.innerHTML = `
+      <div class="mindmap-wrap" dir="rtl">
+        <div class="mindmap-center">
+          <span class="mindmap-center-icon">💡</span>
+          <span class="mindmap-center-label">الفكرة الرئيسية</span>
+          <h3>${escapeHtml(lesson.title)}</h3>
         </div>
-      `;
-      body.appendChild(factsBox);
-    }
+        <div class="mindmap-branches">
+          ${lesson.summary.sections.map((sec, index) => `
+            <section class="mindmap-branch ${branchColors[index % branchColors.length]}">
+              <div class="mindmap-branch-heading">
+                <span class="mindmap-branch-icon">${branchIcons[index % branchIcons.length]}</span>
+                <h4>${escapeHtml(sec.heading)}</h4>
+              </div>
+              <div class="mindmap-leaves">
+                ${sec.points.map((point, pointIndex) => `
+                  <article class="mindmap-leaf">
+                    <span class="mindmap-leaf-dot">${pointIndex + 1}</span>
+                    <p>${escapeHtml(point)}</p>
+                  </article>
+                `).join('')}
+              </div>
+            </section>
+          `).join('')}
+        </div>
+        ${lesson.summary.keyFacts && lesson.summary.keyFacts.length ? `
+          <section class="mindmap-facts">
+            <div class="mindmap-facts-heading">
+              <span>⭐</span>
+              <h4>أرقام وحقائق ذهبية للمراجعة السريعة</h4>
+            </div>
+            <div class="mindmap-facts-grid">
+              ${lesson.summary.keyFacts.map((fact) => `<span class="mindmap-fact">${escapeHtml(fact)}</span>`).join('')}
+            </div>
+          </section>
+        ` : ''}
+      </div>
+    `;
 
     $('#btn-start-from-summary').dataset.lessonId = lesson.id;
     $('#summary-modal').hidden = false;
