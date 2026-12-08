@@ -1595,3 +1595,18 @@ body.dark .mindmap-facts-heading {
     break-inside: avoid;
   }
 }
+
+
+/* Mineral map action and viewer */
+.btn-map {
+  grid-column: 1 / -1;
+  background: rgba(14, 116, 144, 0.10);
+  color: #0e7490;
+  border: 1px solid rgba(14, 116, 144, 0.28);
+}
+body.dark .btn-map { color: #67e8f9; background: rgba(8, 145, 178, 0.14); }
+.map-dialog { width: min(1100px, calc(100% - 28px)); max-width: 1100px; }
+.map-modal-body { padding: 18px; }
+.map-caption { color: var(--text-muted); margin-bottom: 14px; font-weight: 700; }
+.mineral-map-image { display: block; width: 100%; max-height: 72vh; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 14px; }
+@media (max-width: 560px) { .lesson-card-actions { grid-template-columns: 1fr; } .btn-map { grid-column: auto; } .map-dialog { width: calc(100% - 14px); } .map-modal-body { padding: 10px; } }

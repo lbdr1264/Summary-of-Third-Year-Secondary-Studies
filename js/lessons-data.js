@@ -1764,3 +1764,61 @@ window.LESSONS_DATA = [
     ]
   }
 ];
+
+
+(function addQuestionsToThirty() {
+  const makePool = (lesson) => {
+    const points = lesson.summary.sections.flatMap(section => section.points);
+    const facts = lesson.summary.keyFacts || [];
+    return [...points, ...facts].filter(Boolean);
+  };
+
+  window.LESSONS_DATA.forEach((lesson) => {
+    const pool = makePool(lesson);
+    const distractorPool = window.LESSONS_DATA
+      .filter(otherLesson => otherLesson.id !== lesson.id)
+      .flatMap(makePool);
+    const extra = [];
+
+    for (let i = 0; i < 9; i++) {
+      const answerText = pool[i % pool.length];
+      const options = [answerText];
+      let cursor = (i * 7 + lesson.id) % distractorPool.length;
+      while (options.length < 4) {
+        const candidate = distractorPool[cursor % distractorPool.length];
+        if (!options.includes(candidate)) options.push(candidate);
+        cursor++;
+      }
+      const answerIndex = (i * 3 + lesson.id) % 4;
+      const shuffled = [...options];
+      const correct = shuffled.shift();
+      shuffled.splice(answerIndex, 0, correct);
+      extra.push({
+        id: `L${lesson.id}_Q${13 + i}`,
+        type: 'mcq',
+        subType: 'اختر الإجابة الصحيحة',
+        points: 10,
+        prompt: `أي العبارات التالية صحيحة وفقًا لدرس «${lesson.title}»؟`,
+        options: shuffled.map(option => option.length > 125 ? `${option.slice(0, 122)}…` : option),
+        answer: answerIndex,
+        explanation: `الإجابة الصحيحة: ${answerText}`
+      });
+    }
+
+    for (let i = 0; i < 9; i++) {
+      const fact = pool[(i + 9) % pool.length];
+      const isTrue = i % 2 === 0;
+      extra.push({
+        id: `L${lesson.id}_Q${22 + i}`,
+        type: 'tf',
+        subType: 'صح أم خطأ',
+        points: 10,
+        prompt: isTrue ? fact : `ليس صحيحًا أن ${fact}`, 
+        answer: isTrue,
+        explanation: isTrue ? `العبارة صحيحة وفقًا لمحتوى الدرس: ${fact}` : `العبارة غير صحيحة؛ والصواب هو: ${fact}`
+      });
+    }
+
+    lesson.questions.push(...extra);
+  });
+})();

@@ -239,6 +239,9 @@
           <button class="btn btn-amber btn-summary-lesson" data-id="${lesson.id}" title="تلخيص سريع للدرس">
             📖 ملخص
           </button>
+          <button class="btn btn-map btn-map-lesson" data-id="${lesson.id}" title="عرض خريطة توزيع المعادن">
+            🗺️ خريطة المعادن
+          </button>
         </div>
       `;
       grid.appendChild(card);
@@ -915,8 +918,18 @@
       const sumBtn = e.target.closest('.btn-summary-lesson');
       if (sumBtn) {
         openSummaryModal(Number(sumBtn.dataset.id));
+        return;
+      }
+      const mapBtn = e.target.closest('.btn-map-lesson');
+      if (mapBtn) {
+        const lesson = LESSONS.find((item) => item.id === Number(mapBtn.dataset.id));
+        $('#map-modal-title').textContent = `خريطة توزيع المعادن في مصر • ${lesson ? lesson.number : ''}`;
+        $('#map-modal').hidden = false;
       }
     });
+
+    // Mineral map modal
+    $('#btn-close-map').addEventListener('click', () => { $('#map-modal').hidden = true; });
 
     // Summary Modal
     $('#btn-open-summary').addEventListener('click', () => {
