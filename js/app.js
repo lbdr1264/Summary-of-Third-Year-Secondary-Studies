@@ -239,9 +239,11 @@
           <button class="btn btn-amber btn-summary-lesson" data-id="${lesson.id}" title="تلخيص سريع للدرس">
             📖 ملخص
           </button>
-          <button class="btn btn-map btn-map-lesson" data-id="${lesson.id}" title="عرض خريطة توزيع المعادن">
-            🗺️ خريطة المعادن
-          </button>
+          ${LESSON_MAPS[lesson.id] ? `<button class="btn btn-map btn-map-lesson" data-id="${lesson.id}" title="عرض خريطة الدرس">
+            <img class="map-thumb" src="${LESSON_MAPS[lesson.id][0].src}" alt="" loading="lazy" />
+            <span class="map-btn-text"><strong>🗺️ خريطة الدرس</strong><small>اضغط للعرض والتكبير</small></span>
+            <span class="map-btn-arrow" aria-hidden="true">‹</span>
+          </button>` : ''}
         </div>
       `;
       grid.appendChild(card);
@@ -254,6 +256,91 @@
     $$('.view').forEach((v) => v.classList.remove('active'));
     $(`#${viewId}`).classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+
+  // ==================== LESSON MAPS ====================
+  const LESSON_MAPS = {
+    1: [{ src: 'assets/maps/lesson-1-mining-regions.jpg', label: 'المناطق التعدينية', title: 'خريطة أهم المناطق التعدينية الثلاث في مصر', caption: 'المناطق التعدينية الثلاث ومواضع المعادن الرئيسية في كل منطقة.' }],
+    2: [{ src: 'assets/maps/lesson-2-iron-phosphate.jpg', label: 'الحديد والفوسفات', title: 'خريطة توزيع خام الحديد والفوسفات في مصر', caption: 'مقارنة بين مناطق الحديد ومناطق الفوسفات.' }],
+    3: [{ src: 'assets/maps/lesson-3-phosphate-manganese.jpg', label: 'الفوسفات والمنجنيز', title: 'خريطة توزيع أهم مناطق الفوسفات والمنجنيز', caption: 'مناجم الفوسفات ومناجم المنجنيز.' }],
+    4: [{ src: 'assets/maps/lesson-4-gypsum-salt.jpg', label: 'الجبس والملح', title: 'خريطة توزيع أهم مناطق الجبس وملح الطعام', caption: 'مناطق استخراج الجبس والملاحات.' }],
+    5: [{ src: 'assets/maps/lesson-5-energy-sources.jpg', label: 'مصادر الطاقة', title: 'خريطة مصادر الطاقة المتجددة وغير المتجددة', caption: 'أمثلة على مواقع الطاقة المتجددة والوقود الأحفوري في مصر.' }],
+    6: [{ src: 'assets/maps/lesson-6-petroleum.jpg', label: 'البترول والتكرير', title: 'خريطة حقول البترول ومعامل التكرير في مصر', caption: 'حقول البترول ومعامل التكرير وخط سوميد.' }],
+    7: [{ src: 'assets/maps/lesson-7-natural-gas.jpg', label: 'الغاز الطبيعي', title: 'خريطة أهم حقول الغاز الطبيعي في مصر', caption: 'حقول الغاز القديمة والاكتشافات الحديثة.' }],
+    8: [{ src: 'assets/maps/lesson-8-electricity.jpg', label: 'الكهرباء', title: 'خريطة توليد الكهرباء في مصر', caption: 'الكهرباء المائية والنووية ومنخفض القطارة والمناطق الكهربية.' }],
+    9: [{ src: 'assets/maps/lesson-9-land-water-transport.jpg', label: 'النقل البري والمائي', title: 'خريطة النقل البري والمائي في مصر', caption: 'السكك الحديدية والطرق وقناة السويس والترع الملاحية.' }],
+    10: [{ src: 'assets/maps/lesson-10-airports.jpg', label: 'المطارات', title: 'خريطة النقل الجوي وأهم المطارات المصرية', caption: 'أهم المطارات المصرية المذكورة في الدرس.' }, { src: 'assets/maps/lesson-10-sea-ports.jpg', label: 'الموانئ', title: 'خريطة النقل البحري وأهم الموانئ البحرية في مصر', caption: 'أهم الموانئ البحرية المصرية ودور قناة السويس.' }],
+  };
+  const MAP_LIST = Object.keys(LESSON_MAPS).flatMap((id) => LESSON_MAPS[id].map((m) => ({ ...m, lessonId: Number(id) })));
+  let mapIndex = 0;
+
+  const mapViewer = { zoom: 1, min: 1, max: 3.5 };
+
+  function applyMapZoom(z) {
+    mapViewer.zoom = Math.min(mapViewer.max, Math.max(mapViewer.min, z));
+    const stage = $('#map-stage');
+    const img = $('#lesson-map-image');
+    // zoom 100% = the whole map fits inside the viewer (map ratio 864:1152)
+    const fitW = Math.max(180, Math.min(stage.clientWidth - 8, (stage.clientHeight - 8) * 0.75));
+    img.style.width = `${Math.round(fitW * mapViewer.zoom)}px`;
+    $('#map-zoom-label').textContent = `${Math.round(mapViewer.zoom * 100)}%`;
+    stage.classList.toggle('zoomed', mapViewer.zoom > 1);
+    $('#btn-map-zoom-out').disabled = mapViewer.zoom <= mapViewer.min;
+    $('#btn-map-zoom-in').disabled = mapViewer.zoom >= mapViewer.max;
+  }
+
+  function showMap(index) {
+    mapIndex = (index + MAP_LIST.length) % MAP_LIST.length;
+    const map = MAP_LIST[mapIndex];
+    const lesson = LESSONS.find((l) => l.id === map.lessonId);
+    $('#map-modal-lesson').textContent = `${lesson.number} • ${lesson.title}`;
+    $('#map-modal-title').textContent = map.title;
+    $('#map-caption').textContent = map.caption;
+    const img = $('#lesson-map-image');
+    img.src = map.src;
+    img.alt = map.title;
+    $('#btn-download-map').href = map.src;
+    $$('.map-chip').forEach((chip, i) => {
+      chip.classList.toggle('active', i === mapIndex);
+      chip.setAttribute('aria-current', i === mapIndex ? 'true' : 'false');
+    });
+    applyMapZoom(1);
+    $('#map-stage').scrollTop = 0;
+    $('#map-stage').scrollLeft = 0;
+    const strip = $('#map-strip');
+    const chip = strip.children[mapIndex];
+    const s = strip.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    strip.scrollLeft += (c.left + c.width / 2) - (s.left + s.width / 2);
+    strip.scrollTop += (c.top + c.height / 2) - (s.top + s.height / 2);
+  }
+
+  function openMapModal(lessonId) {
+    const index = MAP_LIST.findIndex((m) => m.lessonId === lessonId);
+    if (index < 0) return;
+    $('#map-modal').hidden = false;
+    showMap(index);
+  }
+
+  function initMapViewer() {
+    $('#map-strip').innerHTML = MAP_LIST.map((m, i) => `
+      <button type="button" class="map-chip" data-index="${i}">
+        <img src="${m.src}" alt="" loading="lazy" />
+        <span><b>الدرس ${m.lessonId}</b>${m.label}</span>
+      </button>`).join('');
+    $('#map-strip').addEventListener('click', (e) => {
+      const chip = e.target.closest('.map-chip');
+      if (chip) showMap(Number(chip.dataset.index));
+    });
+    $('#btn-map-prev').addEventListener('click', () => showMap(mapIndex - 1));
+    $('#btn-map-next').addEventListener('click', () => showMap(mapIndex + 1));
+    $('#btn-atlas').addEventListener('click', () => { $('#map-modal').hidden = false; showMap(0); });
+    document.addEventListener('keydown', (e) => {
+      if ($('#map-modal').hidden) return;
+      if (e.key === 'ArrowLeft') showMap(mapIndex + 1);
+      if (e.key === 'ArrowRight') showMap(mapIndex - 1);
+    });
   }
 
   // ==================== SUMMARY MODAL ====================
@@ -328,6 +415,7 @@
     };
 
     $('#quiz-mode-badge').textContent = lesson.number;
+    $('#btn-open-map').hidden = !LESSON_MAPS[lesson.id];
     $('#quiz-lesson-title').textContent = lesson.title;
     $('#btn-open-summary').hidden = false;
     $('#type-filters').hidden = false;
@@ -429,6 +517,8 @@
       });
       dotsWrap.appendChild(btn);
     });
+    const cur = dotsWrap.querySelector('.current');
+    if (cur) dotsWrap.scrollTop += cur.getBoundingClientRect().top - dotsWrap.getBoundingClientRect().top - 40;
   }
 
   function renderQuestion() {
@@ -921,15 +1011,42 @@
         return;
       }
       const mapBtn = e.target.closest('.btn-map-lesson');
-      if (mapBtn) {
-        const lesson = LESSONS.find((item) => item.id === Number(mapBtn.dataset.id));
-        $('#map-modal-title').textContent = `خريطة توزيع المعادن في مصر • ${lesson ? lesson.number : ''}`;
-        $('#map-modal').hidden = false;
-      }
+      if (mapBtn) openMapModal(Number(mapBtn.dataset.id));
     });
 
-    // Mineral map modal
+    // Lesson map modal
+    initMapViewer();
     $('#btn-close-map').addEventListener('click', () => { $('#map-modal').hidden = true; });
+    $('#map-modal').addEventListener('click', (e) => { if (e.target.id === 'map-modal') $('#map-modal').hidden = true; });
+    $('#btn-map-zoom-in').addEventListener('click', () => applyMapZoom(mapViewer.zoom + 0.5));
+    $('#btn-map-zoom-out').addEventListener('click', () => applyMapZoom(mapViewer.zoom - 0.5));
+    $('#btn-map-zoom-reset').addEventListener('click', () => applyMapZoom(1));
+    $('#lesson-map-image').addEventListener('dblclick', () => applyMapZoom(mapViewer.zoom > 1 ? 1 : 2));
+    // drag to pan when zoomed
+    (function enableMapPan() {
+      const stage = $('#map-stage');
+      let down = false, sx = 0, sy = 0, sl = 0, st = 0;
+      stage.addEventListener('pointerdown', (e) => {
+        if (mapViewer.zoom <= 1 || e.pointerType === 'touch') return;
+        down = true; sx = e.clientX; sy = e.clientY; sl = stage.scrollLeft; st = stage.scrollTop;
+        stage.classList.add('dragging'); stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        stage.scrollLeft = sl - (e.clientX - sx);
+        stage.scrollTop = st - (e.clientY - sy);
+      });
+      const end = () => { down = false; stage.classList.remove('dragging'); };
+      stage.addEventListener('pointerup', end);
+      stage.addEventListener('pointercancel', end);
+    })();
+    window.addEventListener('resize', () => { if (!$('#map-modal').hidden) applyMapZoom(mapViewer.zoom); });
+    $('#btn-open-map').addEventListener('click', () => { if (session.lessonId) openMapModal(session.lessonId); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['#map-modal', '#summary-modal'].forEach((id) => { if (!$(id).hidden) $(id).hidden = true; });
+      }
+    });
 
     // Summary Modal
     $('#btn-open-summary').addEventListener('click', () => {

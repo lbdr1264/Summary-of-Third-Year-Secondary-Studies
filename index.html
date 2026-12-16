@@ -58,6 +58,9 @@
           </p>
 
           <div class="hero-actions">
+            <button class="btn btn-map btn-atlas" id="btn-atlas">
+              <span>🗺️</span> أطلس خرائط الدروس
+            </button>
             <button class="btn btn-primary" id="btn-marathon">
               <span>⚡</span> ابدأ الماراثون الشامل (تحدي الـ 10 دروس)
             </button>
@@ -110,7 +113,10 @@
           <span class="quiz-lesson-badge" id="quiz-mode-badge">الدرس الأول</span>
           <h2 id="quiz-lesson-title">التوزيع الجغرافي للمعادن في مصر</h2>
         </div>
-        <button class="btn btn-amber" id="btn-open-summary">📖 بطاقة التلخيص السريع</button>
+        <div class="quiz-top-actions">
+          <button class="btn btn-map" id="btn-open-map" hidden>🗺️ خريطة الدرس</button>
+          <button class="btn btn-amber" id="btn-open-summary">📖 بطاقة التلخيص السريع</button>
+        </div>
       </div>
 
       <!-- Question Type Filter & Progress -->
@@ -214,19 +220,34 @@
     </div>
   </div>
 
-  <!-- ==================== MINERAL DISTRIBUTION MAP MODAL ==================== -->
+  <!-- ==================== LESSON MAP MODAL ==================== -->
   <div class="modal-overlay" id="map-modal" hidden>
     <div class="modal-dialog map-dialog" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
       <div class="modal-header">
         <div>
-          <span class="modal-badge">مرجع بصري من دليل الطالب</span>
-          <h3 id="map-modal-title">خريطة توزيع المعادن في مصر</h3>
+          <span class="modal-badge" id="map-modal-lesson">خريطة الدرس</span>
+          <h3 id="map-modal-title">خريطة الدرس</h3>
         </div>
         <button class="modal-close" id="btn-close-map" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body map-modal-body">
-        <p class="map-caption">خريطة مواضع الثروة المعدنية في مصر ومفتاح الرموز كما وردت في دليل الدراسات الاجتماعية.</p>
-        <img class="mineral-map-image" src="assets/mineral-distribution-map.png" alt="خريطة توزيع الثروة المعدنية في مصر" />
+        <p class="map-caption" id="map-caption"></p>
+        <div class="map-toolbar" role="toolbar" aria-label="أدوات الخريطة">
+          <button class="map-tool" id="btn-map-zoom-out" aria-label="تصغير">−</button>
+          <span class="map-zoom-label" id="map-zoom-label">100%</span>
+          <button class="map-tool" id="btn-map-zoom-in" aria-label="تكبير">+</button>
+          <button class="map-tool map-tool-text" id="btn-map-zoom-reset">ملاءمة</button>
+          <a class="map-tool map-tool-text" id="btn-download-map" href="#" download aria-label="حفظ الصورة">⬇️<span class="map-tool-label"> حفظ الصورة</span></a>
+        </div>
+        <div class="map-frame">
+          <button type="button" class="map-nav map-nav-prev" id="btn-map-prev" aria-label="الخريطة السابقة">›</button>
+          <div class="map-stage" id="map-stage">
+          <img class="lesson-map-image" id="lesson-map-image" src="" alt="" />
+        </div>
+          <button type="button" class="map-nav map-nav-next" id="btn-map-next" aria-label="الخريطة التالية">‹</button>
+        </div>
+        <div class="map-strip" id="map-strip" aria-label="كل خرائط الدروس"></div>
+        <p class="map-hint">اضغط مرتين على الخريطة للتكبير، ثم اسحب لتحريكها.</p>
       </div>
     </div>
   </div>
@@ -258,6 +279,7 @@
 
   <script src="js/audio.js"></script>
   <script src="js/lessons-data.js"></script>
+  <script src="js/lessons-extra.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
