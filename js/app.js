@@ -414,6 +414,7 @@
       results: {}
     };
 
+    resetStationUi();
     $('#quiz-mode-badge').textContent = lesson.number;
     $('#btn-open-map').hidden = !LESSON_MAPS[lesson.id];
     $('#quiz-lesson-title').textContent = lesson.title;
@@ -427,35 +428,258 @@
     renderQuestion();
   }
 
-  function startMarathon() {
-    // Pick 20 diverse questions shuffled across all 10 lessons
-    const pool = [];
-    LESSONS.forEach((l) => {
-      const shuffled = [...l.questions].sort(() => Math.random() - 0.5);
-      pool.push(...shuffled.slice(0, 2));
+  function resetStationUi() {
+    $('#station-track').hidden = true;
+    $('#station-report').hidden = true;
+    $('#station-actions').innerHTML = '';
+    $('#btn-retry-lesson').hidden = false;
+    $('#btn-comp-home').hidden = false;
+  }
+
+  // ==================== STATIONS EXAM (الامتحان الشامل بالمحطات) ====================
+  // كل درس = محطة. كل محطة: 5 أسئلة متنوعة + تقييم خاص بها. في النهاية تقرير شامل.
+  const STATION_PLAN = [['mcq', 2], ['tf', 1], ['correct', 1], ['fill', 1]];
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildStationQuestions(lesson) {
+    const picked = [];
+    STATION_PLAN.forEach(([type, n]) => {
+      picked.push(...shuffle(lesson.questions.filter((q) => q.type === type)).slice(0, n));
     });
-    pool.sort(() => Math.random() - 0.5);
+    return picked;
+  }
+
+  function stationGrade(pct) {
+    if (pct >= 90) return { stars: 3, emoji: '🏆', label: 'متقن', cls: 'grade-top' };
+    if (pct >= 70) return { stars: 2, emoji: '🌟', label: 'جيد جداً', cls: 'grade-good' };
+    if (pct >= 50) return { stars: 1, emoji: '👍', label: 'يحتاج مراجعة', cls: 'grade-mid' };
+    return { stars: 0, emoji: '💪', label: 'أعد المحطة', cls: 'grade-low' };
+  }
+
+  function startMarathon() {
+    const stations = LESSONS.map((l) => ({
+      lessonId: l.id,
+      number: l.number,
+      title: l.title,
+      icon: l.icon,
+      questions: buildStationQuestions(l),
+      evaluation: null // { correct, partial, total, percent, stars, xp, wrongIds }
+    }));
 
     session = {
       mode: 'marathon',
       lessonId: null,
       filterType: 'all',
-      questions: pool,
+      stations,
+      stationIdx: 0,
+      retake: false,
+      questions: [],
       currentIndex: 0,
       combo: 0,
       sessionXp: 0,
       results: {}
     };
 
-    $('#quiz-mode-badge').textContent = '⚡ الماراثون الشامل';
-    $('#quiz-lesson-title').textContent = 'تحدي الـ 10 دروس (20 سؤالاً متنوعاً)';
     $('#btn-open-summary').hidden = true;
     $('#type-filters').hidden = true;
+    $('#btn-open-map').hidden = true;
+    beginStation(0);
+  }
 
+  function beginStation(idx, retake = false) {
+    const st = session.stations[idx];
+    session.stationIdx = idx;
+    session.retake = retake;
+    session.finalShown = false;
+    session.questions = st.questions;
+    session.currentIndex = 0;
+    session.combo = 0;
+    session.sessionXp = 0;
+    session.results = {};
+
+    $('#quiz-mode-badge').textContent = `📍 المحطة ${idx + 1} من ${session.stations.length}`;
+    $('#quiz-lesson-title').textContent = `${st.icon} ${st.number}: ${st.title}`;
     $('#completion-card').hidden = true;
     $('#question-stage').hidden = false;
+    renderStationTrack();
     showView('view-quiz');
     renderQuestion();
+  }
+
+  function renderStationTrack() {
+    const track = $('#station-track');
+    if (session.mode !== 'marathon') {
+      track.hidden = true;
+      return;
+    }
+    track.hidden = false;
+    track.innerHTML = '';
+    session.stations.forEach((st, i) => {
+      const node = document.createElement('div');
+      node.className = 'station-node';
+      if (i === session.stationIdx && !session.finalShown) node.classList.add('current');
+      if (st.evaluation) node.classList.add('done', stationGrade(st.evaluation.percent).cls);
+      node.title = `${st.number}: ${st.title}`;
+      node.innerHTML = `<span class="station-dot">${st.evaluation ? stationGrade(st.evaluation.percent).emoji : i + 1}</span><span class="station-name">${escapeHtml(st.title)}</span>`;
+      track.appendChild(node);
+    });
+  }
+
+  function finishStation() {
+    const st = session.stations[session.stationIdx];
+    const total = session.questions.length;
+    const vals = session.questions.map((q) => session.results[q.id]).filter(Boolean);
+    const correct = vals.filter((r) => r.status === 'correct').length;
+    const partial = vals.filter((r) => r.status === 'partial').length;
+    const percent = total ? Math.round(((correct + partial * 0.6) / total) * 100) : 0;
+    const grade = stationGrade(percent);
+    st.evaluation = {
+      correct, partial, total, percent,
+      stars: grade.stars,
+      xp: session.sessionXp,
+      wrongIds: session.questions.filter((q) => !session.results[q.id] || session.results[q.id].status !== 'correct').map((q) => q.id)
+    };
+    renderStationEvaluation(session.stationIdx);
+  }
+
+  function setActions(html) {
+    $('#station-actions').innerHTML = html;
+  }
+
+  function renderStationEvaluation(idx) {
+    const st = session.stations[idx];
+    const ev = st.evaluation;
+    const grade = stationGrade(ev.percent);
+    let nextIdx = session.stations.findIndex((x, i) => i > idx && !x.evaluation);
+    if (nextIdx === -1) nextIdx = session.stations.findIndex((x, i) => i !== idx && !x.evaluation);
+    const next = nextIdx === -1 ? null : session.stations[nextIdx];
+
+    session.finalShown = false;
+    renderStationTrack();
+    $('#question-stage').hidden = true;
+    $('#completion-card').hidden = false;
+    $('#station-report').hidden = true;
+    $('.completion-metrics').hidden = false;
+
+    $('#completion-emoji').textContent = grade.emoji;
+    $('#completion-title').textContent = `تقييم المحطة ${idx + 1}: ${grade.label}`;
+    $('#completion-sub').textContent = `${st.number} — ${st.title}`;
+    $('#comp-score').textContent = `${ev.correct} / ${ev.total}`;
+    $('#comp-percent').textContent = `${ev.percent}%`;
+    $('#comp-xp').textContent = `+${ev.xp}`;
+    if (ev.percent >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
+
+    const stars = '⭐'.repeat(grade.stars) + '☆'.repeat(3 - grade.stars);
+    let html = `<div class="station-stars" aria-label="${grade.stars} من 3 نجوم">${stars}</div>`;
+    if (ev.percent < 70) html += `<div class="station-advice">📖 ننصحك بمراجعة بطاقة تلخيص هذا الدرس قبل أن تكمل.</div>`;
+    html += `<div class="station-btns">`;
+    html += `<button class="btn btn-secondary" data-act="summary" data-id="${st.lessonId}">📖 ملخص المحطة</button>`;
+    html += `<button class="btn btn-ghost" data-act="retry" data-idx="${idx}">🔁 أعد المحطة</button>`;
+    if (next) {
+      html += `<button class="btn btn-amber" data-act="next" data-idx="${nextIdx}">🚀 المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}</button>`;
+    } else {
+      html += `<button class="btn btn-amber" data-act="final">📊 التقرير الشامل</button>`;
+    }
+    html += `</div>`;
+    setActions(html);
+
+    $('#btn-retry-lesson').hidden = true;
+    $('#btn-next-lesson').hidden = true;
+    $('#btn-comp-home').hidden = false;
+    showView('view-quiz');
+  }
+
+  function renderFinalReport() {
+    session.finalShown = true;
+    renderStationTrack();
+    $('#question-stage').hidden = true;
+    $('#completion-card').hidden = false;
+    $('.completion-metrics').hidden = false;
+
+    const evs = session.stations.map((s) => s.evaluation).filter(Boolean);
+    const totalQ = evs.reduce((n, e) => n + e.total, 0);
+    const totalCorrect = evs.reduce((n, e) => n + e.correct, 0);
+    const totalXp = evs.reduce((n, e) => n + e.xp, 0);
+    const pct = evs.length ? Math.round(evs.reduce((n, e) => n + e.percent, 0) / evs.length) : 0;
+    const grade = stationGrade(pct);
+
+    $('#completion-emoji').textContent = grade.emoji;
+    $('#completion-title').textContent = `النتيجة النهائية للامتحان الشامل: ${grade.label}`;
+    $('#completion-sub').textContent = `أنهيت ${evs.length} من ${session.stations.length} محطات`;
+    $('#comp-score').textContent = `${totalCorrect} / ${totalQ}`;
+    $('#comp-percent').textContent = `${pct}%`;
+    $('#comp-xp').textContent = `+${totalXp}`;
+    if (pct >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
+
+    const rows = session.stations.map((s, i) => {
+      const e = s.evaluation;
+      if (!e) {
+        return `<div class="rep-row rep-pending"><span class="rep-num">${i + 1}</span><span class="rep-title">${escapeHtml(s.title)}</span><span class="rep-pct">لم تُنجز</span><button class="btn btn-ghost btn-sm" data-act="start" data-idx="${i}">ابدأ</button></div>`;
+      }
+      const g = stationGrade(e.percent);
+      return `<div class="rep-row ${g.cls}">
+        <span class="rep-num">${i + 1}</span>
+        <span class="rep-title">${escapeHtml(s.title)}<small>${e.correct}/${e.total} صحيحة • ${g.label}</small></span>
+        <span class="rep-bar"><span style="width:${e.percent}%"></span></span>
+        <span class="rep-pct">${e.percent}%</span>
+        <button class="btn btn-ghost btn-sm" data-act="retry" data-idx="${i}">${e.percent < 70 ? '🔁 أعد' : 'إعادة'}</button>
+      </div>`;
+    }).join('');
+    const weak = session.stations.filter((s) => s.evaluation && s.evaluation.percent < 70).map((s) => s.title);
+    $('#station-report').innerHTML = `<h3>📊 تقييم كل محطة</h3>${rows}` +
+      (weak.length ? `<p class="rep-weak">🎯 محطات تحتاج مراجعة: ${weak.map(escapeHtml).join(' • ')}</p>` : (evs.length === session.stations.length ? '<p class="rep-weak ok">🏅 ممتاز! أتقنت كل المحطات.</p>' : ''));
+    $('#station-report').hidden = false;
+
+    setActions(`<div class="station-btns">
+      <button class="btn btn-primary" data-act="newexam">⚡ امتحان جديد بأسئلة مختلفة</button>
+      <button class="btn btn-secondary" data-act="home">🗺️ العودة للخريطة</button>
+    </div>`);
+
+    $('#btn-retry-lesson').hidden = true;
+    $('#btn-next-lesson').hidden = true;
+    $('#btn-comp-home').hidden = true;
+
+    // حفظ أفضل نتيجة للامتحان
+    if (evs.length === session.stations.length) {
+      const prev = state.examBest;
+      if (!prev || pct > prev.percent) {
+        state.examBest = { percent: pct, stations: session.stations.map((s) => s.evaluation.percent) };
+        saveState();
+      }
+    }
+  }
+
+  function handleStationAction(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const idx = Number(btn.dataset.idx);
+    if (act === 'summary') {
+      openSummaryModal(Number(btn.dataset.id));
+    } else if (act === 'next' || act === 'start') {
+      beginStation(idx, act === 'start');
+    } else if (act === 'retry') {
+      const st = session.stations[idx];
+      st.questions = buildStationQuestions(LESSONS.find((l) => l.id === st.lessonId));
+      st.evaluation = null;
+      beginStation(idx, true);
+    } else if (act === 'final') {
+      renderFinalReport();
+    } else if (act === 'newexam') {
+      startMarathon();
+    } else if (act === 'home') {
+      $('#station-report').hidden = true;
+      renderHome();
+      showView('view-home');
+    }
   }
 
   function startMistakesReview() {
@@ -480,6 +704,7 @@
       results: {}
     };
 
+    resetStationUi();
     $('#quiz-mode-badge').textContent = '🎯 بنك الأخطاء';
     $('#quiz-lesson-title').textContent = `مراجعة وتصحيح الأخطاء (${questions.length} سؤال)`;
     $('#btn-open-summary').hidden = true;
@@ -678,7 +903,7 @@
     $('#btn-prev-q').disabled = session.currentIndex === 0;
     if (existing) {
       btnNext.hidden = false;
-      btnNext.textContent = session.currentIndex === total - 1 ? '🏁 عرض النتيجة النهائية' : 'السؤال التالي ⬅️';
+      btnNext.textContent = session.currentIndex === total - 1 ? (session.mode === 'marathon' ? '🏁 تقييم المحطة' : '🏁 عرض النتيجة النهائية') : 'السؤال التالي ⬅️';
       renderFeedback(q, existing);
     } else {
       btnNext.hidden = true;
@@ -853,6 +1078,7 @@
 
   // ==================== COMPLETION & CONFETTI ====================
   function finishSession() {
+    if (session.mode === 'marathon') { finishStation(); return; }
     $('#question-stage').hidden = true;
     $('#completion-card').hidden = false;
 
@@ -964,6 +1190,8 @@
     });
 
     $('#btn-marathon').addEventListener('click', startMarathon);
+    $('#station-actions').addEventListener('click', handleStationAction);
+    $('#station-report').addEventListener('click', handleStationAction);
     $('#btn-mistakes').addEventListener('click', startMistakesReview);
 
     // Edit Name Modal
@@ -1058,6 +1286,7 @@
     $('#btn-start-from-summary').addEventListener('click', () => {
       const lid = Number($('#btn-start-from-summary').dataset.lessonId);
       $('#summary-modal').hidden = true;
+      if (session.mode === 'marathon' && $('#view-quiz').classList.contains('active')) return;
       if (session.mode !== 'lesson' || session.lessonId !== lid || $('#view-home').classList.contains('active')) {
         startLessonQuiz(lid);
       }

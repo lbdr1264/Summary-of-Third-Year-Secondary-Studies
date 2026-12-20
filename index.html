@@ -54,7 +54,7 @@
           <p class="hero-desc">
             هنا ملخص أول <strong>10 دروس</strong> في المنهج داخل قالب تفاعلي شيّق يجمع بين
             <strong>الاختياري، صح وخطأ، صوّب الخطأ، أكمل، والأسئلة المقالية (بم تفسر / ما النتائج / دلل / قارن)</strong>
-            مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات!
+            مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات! والامتحان الشامل عبارة عن <strong>10 محطات (محطة لكل درس)</strong> ولكل محطة تقييمها الخاص.
           </p>
 
           <div class="hero-actions">
@@ -62,7 +62,7 @@
               <span>🗺️</span> أطلس خرائط الدروس
             </button>
             <button class="btn btn-primary" id="btn-marathon">
-              <span>⚡</span> ابدأ الماراثون الشامل (تحدي الـ 10 دروس)
+              <span>⚡</span> ابدأ الامتحان الشامل (10 محطات)
             </button>
             <button class="btn btn-secondary" id="btn-mistakes">
               <span>🎯</span> بنك الأخطاء للمراجعة (<span id="mistakes-count">0</span>)
@@ -118,6 +118,9 @@
           <button class="btn btn-amber" id="btn-open-summary">📖 بطاقة التلخيص السريع</button>
         </div>
       </div>
+
+      <!-- Stations track (exam mode) -->
+      <div class="station-track" id="station-track" hidden aria-label="مسار محطات الامتحان"></div>
 
       <!-- Question Type Filter & Progress -->
       <div class="quiz-controls-card">
@@ -194,6 +197,8 @@
             <span>نقاط مكتسبة</span>
           </div>
         </div>
+        <div class="station-report" id="station-report" hidden></div>
+        <div class="station-actions" id="station-actions"></div>
         <div class="completion-actions">
           <button class="btn btn-primary" id="btn-retry-lesson">🔁 أعد المحاولة لرفع درجتك</button>
           <button class="btn btn-amber" id="btn-next-lesson">🚀 انتقل للدرس التالي</button>
