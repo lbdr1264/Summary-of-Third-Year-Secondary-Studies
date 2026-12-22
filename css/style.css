@@ -1848,3 +1848,15 @@ body.dark .btn-map { color: #67e8f9; background: rgba(8,145,178,.14); border-col
   .rep-bar { display: none; }
   .rep-row .btn { grid-column: 1 / -1; }
 }
+
+/* مكان الإجابة في الكتاب */
+.book-ref {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 2px dashed #f59e0b;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 700;
+}

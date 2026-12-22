@@ -1059,6 +1059,8 @@
       }
     }
 
+    if (res.status !== 'correct') bodyHtml += wrongAnswerHtml(q);
+
     box.innerHTML = bodyHtml;
 
     const acceptBtn = $('#btn-accept-essay');
@@ -1074,6 +1076,32 @@
         renderQuestion();
       });
     }
+  }
+
+  // الإجابة الصحيحة + مكانها في الكتاب (تظهر عند الخطأ أو الإجابة الجزئية)
+  function wrongAnswerHtml(q) {
+    let html = '';
+    // صوّب / أكمل / المقالي تعرض الإجابة الصحيحة بالفعل في الأعلى
+    if (q.type === 'mcq' || q.type === 'tf') {
+      const answer = q.type === 'mcq' ? q.options[q.answer] : (q.answer ? 'صح' : 'خطأ');
+      html += `
+        <div class="model-answer-box">
+          <strong>✔️ الإجابة الصحيحة:</strong>
+          <div>${escapeHtml(answer)}</div>
+        </div>
+      `;
+    }
+    const item = getQuestionById(q.id);
+    const page = window.BOOK_PAGES && window.BOOK_PAGES[q.id];
+    if (item && page) {
+      html += `
+        <div class="book-ref">
+          <strong>📖 مكانها في الكتاب:</strong>
+          <span>${escapeHtml(item.lesson.number)}: ${escapeHtml(item.lesson.title)} — صفحة ${escapeHtml(page)}</span>
+        </div>
+      `;
+    }
+    return html;
   }
 
   // ==================== COMPLETION & CONFETTI ====================
