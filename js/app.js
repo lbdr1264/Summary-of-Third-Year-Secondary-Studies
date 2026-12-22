@@ -429,6 +429,9 @@
   }
 
   function resetStationUi() {
+    stopQuestionTimer();
+    $('#comp-scoreboard').hidden = true;
+    $('#q-timer-wrap').hidden = true;
     $('#station-track').hidden = true;
     $('#station-report').hidden = true;
     $('#station-actions').innerHTML = '';
@@ -437,8 +440,132 @@
   }
 
   // ==================== STATIONS EXAM (الامتحان الشامل بالمحطات) ====================
-  // كل درس = محطة. كل محطة: 5 أسئلة متنوعة + تقييم خاص بها. في النهاية تقرير شامل.
-  const STATION_PLAN = [['mcq', 2], ['tf', 1], ['correct', 1], ['fill', 1]];
+  // كل درس = محطة. كل محطة: 10 أسئلة متنوعة + تقييم خاص بها. في النهاية تقرير شامل.
+  // يدعم: اللعب الفردي، أو مسابقة بين شخصين (كل شخص يحل محطة بالتبادل)، مع مؤقت لكل سؤال (10 إلى 60 ثانية).
+  const STATION_PLAN = [['mcq', 4], ['tf', 2], ['correct', 2], ['fill', 2]];
+  let timerInterval = null;
+  let timerRemaining = 0;
+  let timerTotal = 0;
+  let setupConfig = { mode: 'solo', timerSeconds: 30 };
+
+  function stopQuestionTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    const wrap = $('#q-timer-wrap');
+    if (wrap) wrap.classList.remove('warn', 'danger');
+  }
+
+  function updateTimerUi() {
+    const wrap = $('#q-timer-wrap');
+    const valEl = $('#q-timer-value');
+    const barEl = $('#q-timer-bar');
+    if (!wrap || !valEl || !barEl) return;
+    const secs = Math.max(0, Math.ceil(timerRemaining));
+    valEl.textContent = `${secs} ث`;
+    const pct = timerTotal > 0 ? Math.max(0, Math.min(100, (timerRemaining / timerTotal) * 100)) : 0;
+    barEl.style.width = `${pct.toFixed(1)}%`;
+    wrap.classList.remove('warn', 'danger');
+    if (secs <= 5) wrap.classList.add('danger');
+    else if (secs <= Math.max(8, Math.floor(timerTotal * 0.4))) wrap.classList.add('warn');
+  }
+
+  function startQuestionTimer(q) {
+    stopQuestionTimer();
+    const wrap = $('#q-timer-wrap');
+    if (session.mode !== 'marathon' || !session.timerSeconds || session.timerSeconds <= 0 || session.results[q.id]) {
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    timerTotal = session.timerSeconds;
+    timerRemaining = timerTotal;
+    if (wrap) wrap.hidden = false;
+    updateTimerUi();
+
+    timerInterval = setInterval(() => {
+      timerRemaining = Math.max(0, timerRemaining - 0.2);
+      updateTimerUi();
+      if (timerRemaining <= 0) {
+        stopQuestionTimer();
+        handleQuestionTimeout(q);
+      }
+    }, 200);
+  }
+
+  function handleQuestionTimeout(q) {
+    if (session.results[q.id]) return;
+    recordEvaluation(q, 'wrong', null, { timedOut: true });
+  }
+
+  function openExamSetupModal() {
+    $('#input-p1-name').value = state.studentName && state.studentName !== 'بطل الدراسات' ? state.studentName : ($('#input-p1-name').value || '');
+    if (!$('#input-p2-name').value) $('#input-p2-name').value = '';
+    $$('#exam-mode-cards .mode-card').forEach((c) => {
+      c.classList.toggle('active', c.dataset.mode === setupConfig.mode);
+    });
+    $('#versus-names-section').hidden = setupConfig.mode !== 'versus';
+    $$('#exam-timer-chips .timer-chip').forEach((c) => {
+      c.classList.toggle('active', Number(c.dataset.seconds) === setupConfig.timerSeconds);
+    });
+    $('#exam-setup-modal').hidden = false;
+  }
+
+  function getStationOwner(idx) {
+    return session.versus ? (idx % 2) : null;
+  }
+
+  function getPlayerStats(ownerIdx) {
+    let correct = 0;
+    let total = 0;
+    let xp = 0;
+    let stationsDone = 0;
+    session.stations.forEach((st, i) => {
+      if (i % 2 === ownerIdx && st.evaluation) {
+        correct += st.evaluation.correct;
+        total += st.evaluation.total;
+        xp += st.evaluation.xp;
+        stationsDone += 1;
+      }
+    });
+    // Include current in-progress station
+    if (session.versus && !session.finalShown && session.stationIdx % 2 === ownerIdx && !session.stations[session.stationIdx].evaluation) {
+      const vals = session.questions.map((q) => session.results[q.id]).filter(Boolean);
+      correct += vals.filter((r) => r.status === 'correct').length;
+      xp += session.sessionXp;
+    }
+    return { correct, total, xp, stationsDone };
+  }
+
+  function renderScoreboard() {
+    const board = $('#comp-scoreboard');
+    if (!board) return;
+    if (session.mode !== 'marathon' || !session.versus) {
+      board.hidden = true;
+      return;
+    }
+    board.hidden = false;
+    const p1 = getPlayerStats(0);
+    const p2 = getPlayerStats(1);
+    const curOwner = session.finalShown ? -1 : (session.stationIdx % 2);
+    board.innerHTML = `
+      <div class="comp-player-card p1${curOwner === 0 ? ' active' : ''}">
+        <div class="comp-player-info">
+          <span class="comp-player-name">🔵 ${escapeHtml(session.players[0].name)}${curOwner === 0 ? ' • دوره الآن' : ''}</span>
+          <span class="comp-player-sub">المحطات: ${p1.stationsDone}/5 • نقاط: ${p1.xp}</span>
+        </div>
+        <span class="comp-player-score">${p1.correct}</span>
+      </div>
+      <span class="comp-vs-badge">⚔️ ضد</span>
+      <div class="comp-player-card p2${curOwner === 1 ? ' active' : ''}">
+        <div class="comp-player-info">
+          <span class="comp-player-name">🟠 ${escapeHtml(session.players[1].name)}${curOwner === 1 ? ' • دوره الآن' : ''}</span>
+          <span class="comp-player-sub">المحطات: ${p2.stationsDone}/5 • نقاط: ${p2.xp}</span>
+        </div>
+        <span class="comp-player-score">${p2.correct}</span>
+      </div>
+    `;
+  }
 
   function shuffle(arr) {
     const a = [...arr];
@@ -464,18 +591,31 @@
     return { stars: 0, emoji: '💪', label: 'أعد المحطة', cls: 'grade-low' };
   }
 
-  function startMarathon() {
+  function startMarathon(options = null) {
+    stopQuestionTimer();
+    const opts = options || {
+      versus: setupConfig.mode === 'versus',
+      timerSeconds: setupConfig.timerSeconds,
+      players: [
+        { name: ($('#input-p1-name').value || '').trim() || 'اللاعب الأول' },
+        { name: ($('#input-p2-name').value || '').trim() || 'اللاعب الثاني' }
+      ]
+    };
+
     const stations = LESSONS.map((l) => ({
       lessonId: l.id,
       number: l.number,
       title: l.title,
       icon: l.icon,
       questions: buildStationQuestions(l),
-      evaluation: null // { correct, partial, total, percent, stars, xp, wrongIds }
+      evaluation: null // { correct, partial, total, percent, stars, xp, owner, wrongIds }
     }));
 
     session = {
       mode: 'marathon',
+      versus: Boolean(opts.versus),
+      timerSeconds: Number(opts.timerSeconds) || 0,
+      players: opts.players || [{ name: 'اللاعب الأول' }, { name: 'اللاعب الثاني' }],
       lessonId: null,
       filterType: 'all',
       stations,
@@ -495,6 +635,7 @@
   }
 
   function beginStation(idx, retake = false) {
+    stopQuestionTimer();
     const st = session.stations[idx];
     session.stationIdx = idx;
     session.retake = retake;
@@ -505,10 +646,13 @@
     session.sessionXp = 0;
     session.results = {};
 
-    $('#quiz-mode-badge').textContent = `📍 المحطة ${idx + 1} من ${session.stations.length}`;
+    const owner = getStationOwner(idx);
+    const ownerTag = owner !== null ? ` • دور ${session.players[owner].name}` : '';
+    $('#quiz-mode-badge').textContent = `📍 المحطة ${idx + 1} من ${session.stations.length}${ownerTag}`;
     $('#quiz-lesson-title').textContent = `${st.icon} ${st.number}: ${st.title}`;
     $('#completion-card').hidden = true;
     $('#question-stage').hidden = false;
+    renderScoreboard();
     renderStationTrack();
     showView('view-quiz');
     renderQuestion();
@@ -528,12 +672,16 @@
       if (i === session.stationIdx && !session.finalShown) node.classList.add('current');
       if (st.evaluation) node.classList.add('done', stationGrade(st.evaluation.percent).cls);
       node.title = `${st.number}: ${st.title}`;
-      node.innerHTML = `<span class="station-dot">${st.evaluation ? stationGrade(st.evaluation.percent).emoji : i + 1}</span><span class="station-name">${escapeHtml(st.title)}</span>`;
+      const ownerHtml = session.versus
+        ? `<span class="station-owner-pill ${i % 2 === 0 ? 'p1' : 'p2'}">${escapeHtml(session.players[i % 2].name)}</span>`
+        : '';
+      node.innerHTML = `<span class="station-dot">${st.evaluation ? stationGrade(st.evaluation.percent).emoji : i + 1}</span><span class="station-name">${escapeHtml(st.title)}</span>${ownerHtml}`;
       track.appendChild(node);
     });
   }
 
   function finishStation() {
+    stopQuestionTimer();
     const st = session.stations[session.stationIdx];
     const total = session.questions.length;
     const vals = session.questions.map((q) => session.results[q.id]).filter(Boolean);
@@ -545,6 +693,7 @@
       correct, partial, total, percent,
       stars: grade.stars,
       xp: session.sessionXp,
+      owner: getStationOwner(session.stationIdx),
       wrongIds: session.questions.filter((q) => !session.results[q.id] || session.results[q.id].status !== 'correct').map((q) => q.id)
     };
     renderStationEvaluation(session.stationIdx);
@@ -561,8 +710,11 @@
     let nextIdx = session.stations.findIndex((x, i) => i > idx && !x.evaluation);
     if (nextIdx === -1) nextIdx = session.stations.findIndex((x, i) => i !== idx && !x.evaluation);
     const next = nextIdx === -1 ? null : session.stations[nextIdx];
+    const curOwner = getStationOwner(idx);
+    const nextOwner = next ? getStationOwner(nextIdx) : null;
 
     session.finalShown = false;
+    renderScoreboard();
     renderStationTrack();
     $('#question-stage').hidden = true;
     $('#completion-card').hidden = false;
@@ -570,7 +722,9 @@
     $('.completion-metrics').hidden = false;
 
     $('#completion-emoji').textContent = grade.emoji;
-    $('#completion-title').textContent = `تقييم المحطة ${idx + 1}: ${grade.label}`;
+    $('#completion-title').textContent = curOwner !== null
+      ? `تقييم محطة ${session.players[curOwner].name} (${idx + 1}): ${grade.label}`
+      : `تقييم المحطة ${idx + 1}: ${grade.label}`;
     $('#completion-sub').textContent = `${st.number} — ${st.title}`;
     $('#comp-score').textContent = `${ev.correct} / ${ev.total}`;
     $('#comp-percent').textContent = `${ev.percent}%`;
@@ -579,14 +733,21 @@
 
     const stars = '⭐'.repeat(grade.stars) + '☆'.repeat(3 - grade.stars);
     let html = `<div class="station-stars" aria-label="${grade.stars} من 3 نجوم">${stars}</div>`;
+    if (session.versus && next && nextOwner !== null) {
+      const icon = nextOwner === 0 ? '🔵' : '🟠';
+      html += `<div class="handoff-banner">🔄 سلّم الجهاز الآن إلى <strong>${icon} ${escapeHtml(session.players[nextOwner].name)}</strong> لبدء المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}</div>`;
+    }
     if (ev.percent < 70) html += `<div class="station-advice">📖 ننصحك بمراجعة بطاقة تلخيص هذا الدرس قبل أن تكمل.</div>`;
     html += `<div class="station-btns">`;
     html += `<button class="btn btn-secondary" data-act="summary" data-id="${st.lessonId}">📖 ملخص المحطة</button>`;
     html += `<button class="btn btn-ghost" data-act="retry" data-idx="${idx}">🔁 أعد المحطة</button>`;
     if (next) {
-      html += `<button class="btn btn-amber" data-act="next" data-idx="${nextIdx}">🚀 المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}</button>`;
+      const nextBtnText = nextOwner !== null
+        ? `🚀 ابدأ دور ${escapeHtml(session.players[nextOwner].name)} (محطة ${nextIdx + 1})`
+        : `🚀 المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}`;
+      html += `<button class="btn btn-amber" data-act="next" data-idx="${nextIdx}">${nextBtnText}</button>`;
     } else {
-      html += `<button class="btn btn-amber" data-act="final">📊 التقرير الشامل</button>`;
+      html += `<button class="btn btn-amber" data-act="final">📊 ${session.versus ? 'إعلان الفائز والتقرير الشامل' : 'التقرير الشامل'}</button>`;
     }
     html += `</div>`;
     setActions(html);
@@ -598,7 +759,9 @@
   }
 
   function renderFinalReport() {
+    stopQuestionTimer();
     session.finalShown = true;
+    renderScoreboard();
     renderStationTrack();
     $('#question-stage').hidden = true;
     $('#completion-card').hidden = false;
@@ -611,35 +774,73 @@
     const pct = evs.length ? Math.round(evs.reduce((n, e) => n + e.percent, 0) / evs.length) : 0;
     const grade = stationGrade(pct);
 
-    $('#completion-emoji').textContent = grade.emoji;
-    $('#completion-title').textContent = `النتيجة النهائية للامتحان الشامل: ${grade.label}`;
-    $('#completion-sub').textContent = `أنهيت ${evs.length} من ${session.stations.length} محطات`;
+    let vsBoardHtml = '';
+    if (session.versus) {
+      const p1 = getPlayerStats(0);
+      const p2 = getPlayerStats(1);
+      const p1Pct = p1.total ? Math.round((p1.correct / p1.total) * 100) : 0;
+      const p2Pct = p2.total ? Math.round((p2.correct / p2.total) * 100) : 0;
+      const winnerIdx = p1.correct > p2.correct ? 0 : (p2.correct > p1.correct ? 1 : (p1.xp > p2.xp ? 0 : (p2.xp > p1.xp ? 1 : -1)));
+      if (winnerIdx === -1) {
+        $('#completion-emoji').textContent = '🤝';
+        $('#completion-title').textContent = 'تعادل رائع بين البطلين!';
+      } else {
+        $('#completion-emoji').textContent = '🏆';
+        $('#completion-title').textContent = `الفائز: ${session.players[winnerIdx].name}! 🎉`;
+      }
+      $('#completion-sub').textContent = `انتهت المسابقة بعد ${evs.length} من ${session.stations.length} محطات (10 أسئلة لكل محطة)`;
+      vsBoardHtml = `
+        <div class="vs-final-board">
+          <div class="vs-final-card p1${winnerIdx === 0 ? ' winner' : ''}">
+            <h4>🔵 ${escapeHtml(session.players[0].name)}${winnerIdx === 0 ? ' 🏆' : ''}</h4>
+            <div class="vs-big">${p1.correct} / ${p1.total}</div>
+            <small>الدقة: ${p1Pct}% • النقاط: ${p1.xp} • المحطات: ${p1.stationsDone}/5</small>
+          </div>
+          <div class="vs-final-card p2${winnerIdx === 1 ? ' winner' : ''}">
+            <h4>🟠 ${escapeHtml(session.players[1].name)}${winnerIdx === 1 ? ' 🏆' : ''}</h4>
+            <div class="vs-big">${p2.correct} / ${p2.total}</div>
+            <small>الدقة: ${p2Pct}% • النقاط: ${p2.xp} • المحطات: ${p2.stationsDone}/5</small>
+          </div>
+        </div>
+      `;
+      launchConfetti();
+      if (window.SoundFX) window.SoundFX.celebrate();
+    } else {
+      $('#completion-emoji').textContent = grade.emoji;
+      $('#completion-title').textContent = `النتيجة النهائية للامتحان الشامل: ${grade.label}`;
+      $('#completion-sub').textContent = `أنهيت ${evs.length} من ${session.stations.length} محطات (10 أسئلة لكل محطة)`;
+      if (pct >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
+    }
+
     $('#comp-score').textContent = `${totalCorrect} / ${totalQ}`;
     $('#comp-percent').textContent = `${pct}%`;
     $('#comp-xp').textContent = `+${totalXp}`;
-    if (pct >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
 
     const rows = session.stations.map((s, i) => {
       const e = s.evaluation;
+      const ownerTag = session.versus
+        ? `<span class="rep-owner ${i % 2 === 0 ? 'p1' : 'p2'}">${escapeHtml(session.players[i % 2].name)}</span>`
+        : '';
       if (!e) {
-        return `<div class="rep-row rep-pending"><span class="rep-num">${i + 1}</span><span class="rep-title">${escapeHtml(s.title)}</span><span class="rep-pct">لم تُنجز</span><button class="btn btn-ghost btn-sm" data-act="start" data-idx="${i}">ابدأ</button></div>`;
+        return `<div class="rep-row rep-pending"><span class="rep-num">${i + 1}</span><span class="rep-title">${escapeHtml(s.title)}${ownerTag}</span><span class="rep-pct">لم تُنجز</span><button class="btn btn-ghost btn-sm" data-act="start" data-idx="${i}">ابدأ</button></div>`;
       }
       const g = stationGrade(e.percent);
       return `<div class="rep-row ${g.cls}">
         <span class="rep-num">${i + 1}</span>
-        <span class="rep-title">${escapeHtml(s.title)}<small>${e.correct}/${e.total} صحيحة • ${g.label}</small></span>
+        <span class="rep-title">${escapeHtml(s.title)}${ownerTag}<small>${e.correct}/${e.total} صحيحة • ${g.label}</small></span>
         <span class="rep-bar"><span style="width:${e.percent}%"></span></span>
         <span class="rep-pct">${e.percent}%</span>
         <button class="btn btn-ghost btn-sm" data-act="retry" data-idx="${i}">${e.percent < 70 ? '🔁 أعد' : 'إعادة'}</button>
       </div>`;
     }).join('');
     const weak = session.stations.filter((s) => s.evaluation && s.evaluation.percent < 70).map((s) => s.title);
-    $('#station-report').innerHTML = `<h3>📊 تقييم كل محطة</h3>${rows}` +
+    $('#station-report').innerHTML = vsBoardHtml + `<h3>📊 تقييم كل محطة</h3>${rows}` +
       (weak.length ? `<p class="rep-weak">🎯 محطات تحتاج مراجعة: ${weak.map(escapeHtml).join(' • ')}</p>` : (evs.length === session.stations.length ? '<p class="rep-weak ok">🏅 ممتاز! أتقنت كل المحطات.</p>' : ''));
     $('#station-report').hidden = false;
 
     setActions(`<div class="station-btns">
-      <button class="btn btn-primary" data-act="newexam">⚡ امتحان جديد بأسئلة مختلفة</button>
+      <button class="btn btn-primary" data-act="newexam">${session.versus ? '⚔️ مسابقة جديدة' : '⚡ امتحان جديد بأسئلة مختلفة'}</button>
+      <button class="btn btn-ghost" data-act="setup">⚙️ تغيير الوضع أو المؤقت</button>
       <button class="btn btn-secondary" data-act="home">🗺️ العودة للخريطة</button>
     </div>`);
 
@@ -673,10 +874,18 @@
       beginStation(idx, true);
     } else if (act === 'final') {
       renderFinalReport();
+    } else if (act === 'setup') {
+      openExamSetupModal();
     } else if (act === 'newexam') {
-      startMarathon();
+      startMarathon({
+        versus: session.versus,
+        timerSeconds: session.timerSeconds,
+        players: session.players
+      });
     } else if (act === 'home') {
+      stopQuestionTimer();
       $('#station-report').hidden = true;
+      $('#comp-scoreboard').hidden = true;
       renderHome();
       showView('view-home');
     }
@@ -902,17 +1111,22 @@
     // Navigation Buttons
     $('#btn-prev-q').disabled = session.currentIndex === 0;
     if (existing) {
+      stopQuestionTimer();
+      $('#q-timer-wrap').hidden = true;
       btnNext.hidden = false;
       btnNext.textContent = session.currentIndex === total - 1 ? (session.mode === 'marathon' ? '🏁 تقييم المحطة' : '🏁 عرض النتيجة النهائية') : 'السؤال التالي ⬅️';
       renderFeedback(q, existing);
     } else {
       btnNext.hidden = true;
       feedbackBox.hidden = true;
+      startQuestionTimer(q);
     }
+    if (session.mode === 'marathon' && session.versus) renderScoreboard();
   }
 
   // ==================== EVALUATION HANDLERS ====================
   function recordEvaluation(q, status, userAnswer, extra = {}) {
+    stopQuestionTimer();
     let earnedXp = 0;
     if (status === 'correct') {
       session.combo += 1;
@@ -1012,7 +1226,7 @@
     const titles = {
       correct: '🎉 أحسنت! إجابة صحيحة وممتازة',
       partial: '✨ إجابة جزئية جيدة — راجع النقاط المتبقية',
-      wrong: '💡 إجابة غير دقيقة — تعلّم الصواب الآن'
+      wrong: res.timedOut ? '⏰ انتهى الوقت المحدد للسؤال! راجع الإجابة الصحيحة' : '💡 إجابة غير دقيقة — تعلّم الصواب الآن'
     };
 
     let bodyHtml = `
@@ -1191,16 +1405,19 @@
   // ==================== EVENT LISTENERS ====================
   function bindEvents() {
     $('#btn-home').addEventListener('click', () => {
+      stopQuestionTimer();
       renderHome();
       showView('view-home');
     });
 
     $('#btn-back-home').addEventListener('click', () => {
+      stopQuestionTimer();
       renderHome();
       showView('view-home');
     });
 
     $('#btn-comp-home').addEventListener('click', () => {
+      stopQuestionTimer();
       renderHome();
       showView('view-home');
     });
@@ -1217,7 +1434,26 @@
       updateHud();
     });
 
-    $('#btn-marathon').addEventListener('click', startMarathon);
+    $('#btn-marathon').addEventListener('click', openExamSetupModal);
+    $('#btn-close-exam-setup').addEventListener('click', () => { $('#exam-setup-modal').hidden = true; });
+    $('#btn-cancel-exam-setup').addEventListener('click', () => { $('#exam-setup-modal').hidden = true; });
+    $('#exam-mode-cards').addEventListener('click', (e) => {
+      const card = e.target.closest('.mode-card');
+      if (!card) return;
+      setupConfig.mode = card.dataset.mode;
+      $$('#exam-mode-cards .mode-card').forEach((c) => c.classList.toggle('active', c === card));
+      $('#versus-names-section').hidden = setupConfig.mode !== 'versus';
+    });
+    $('#exam-timer-chips').addEventListener('click', (e) => {
+      const chip = e.target.closest('.timer-chip');
+      if (!chip) return;
+      setupConfig.timerSeconds = Number(chip.dataset.seconds);
+      $$('#exam-timer-chips .timer-chip').forEach((c) => c.classList.toggle('active', c === chip));
+    });
+    $('#btn-start-exam-confirmed').addEventListener('click', () => {
+      $('#exam-setup-modal').hidden = true;
+      startMarathon();
+    });
     $('#station-actions').addEventListener('click', handleStationAction);
     $('#station-report').addEventListener('click', handleStationAction);
     $('#btn-mistakes').addEventListener('click', startMistakesReview);
@@ -1300,7 +1536,7 @@
     $('#btn-open-map').addEventListener('click', () => { if (session.lessonId) openMapModal(session.lessonId); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['#map-modal', '#summary-modal'].forEach((id) => { if (!$(id).hidden) $(id).hidden = true; });
+        ['#map-modal', '#summary-modal', '#exam-setup-modal', '#name-modal'].forEach((id) => { if (!$(id).hidden) $(id).hidden = true; });
       }
     });
 

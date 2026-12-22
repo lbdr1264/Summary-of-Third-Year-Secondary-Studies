@@ -54,7 +54,8 @@
           <p class="hero-desc">
             هنا ملخص أول <strong>10 دروس</strong> في المنهج داخل قالب تفاعلي شيّق يجمع بين
             <strong>الاختياري، صح وخطأ، صوّب الخطأ، أكمل، والأسئلة المقالية (بم تفسر / ما النتائج / دلل / قارن)</strong>
-            مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات! والامتحان الشامل عبارة عن <strong>10 محطات (محطة لكل درس)</strong> ولكل محطة تقييمها الخاص.
+            مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات! والامتحان الشامل عبارة عن <strong>10 محطات (10 أسئلة لكل محطة)</strong>
+            بمؤقت قابل للضبط من <strong>10 ثوانٍ إلى دقيقة</strong>، وإمكانية اللعب <strong>فردياً أو مسابقة بين شخصين</strong> (كل شخص يحل محطة).
           </p>
 
           <div class="hero-actions">
@@ -62,7 +63,7 @@
               <span>🗺️</span> أطلس خرائط الدروس
             </button>
             <button class="btn btn-primary" id="btn-marathon">
-              <span>⚡</span> ابدأ الامتحان الشامل (10 محطات)
+              <span>⚡</span> ابدأ الامتحان الشامل / المسابقة
             </button>
             <button class="btn btn-secondary" id="btn-mistakes">
               <span>🎯</span> بنك الأخطاء للمراجعة (<span id="mistakes-count">0</span>)
@@ -119,6 +120,9 @@
         </div>
       </div>
 
+      <!-- Competition Scoreboard (2-player versus mode) -->
+      <div class="comp-scoreboard" id="comp-scoreboard" hidden aria-label="لوحة نقاط المسابقة"></div>
+
       <!-- Stations track (exam mode) -->
       <div class="station-track" id="station-track" hidden aria-label="مسار محطات الامتحان"></div>
 
@@ -151,6 +155,17 @@
           <div class="q-header">
             <span class="q-type-tag" id="q-type-tag">اختيار من متعدد</span>
             <span class="q-points-tag" id="q-points-tag">+15 نقطة</span>
+          </div>
+
+          <!-- Question Countdown Timer (exam mode) -->
+          <div class="q-timer-wrap" id="q-timer-wrap" hidden>
+            <div class="q-timer-meta">
+              <span class="q-timer-label">⏱️ الوقت المتبقي:</span>
+              <strong class="q-timer-value" id="q-timer-value">30 ث</strong>
+            </div>
+            <div class="q-timer-track">
+              <div class="q-timer-bar" id="q-timer-bar" style="width: 100%"></div>
+            </div>
           </div>
 
           <h3 class="q-prompt" id="q-prompt">نص السؤال هنا...</h3>
@@ -253,6 +268,70 @@
         </div>
         <div class="map-strip" id="map-strip" aria-label="كل خرائط الدروس"></div>
         <p class="map-hint">اضغط مرتين على الخريطة للتكبير، ثم اسحب لتحريكها.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== EXAM / COMPETITION SETUP MODAL ==================== -->
+  <div class="modal-overlay" id="exam-setup-modal" hidden>
+    <div class="modal-dialog setup-dialog" role="dialog" aria-modal="true" aria-labelledby="exam-setup-title">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge">10 محطات • 10 أسئلة لكل محطة</span>
+          <h3 id="exam-setup-title">⚡ إعداد الامتحان الشامل والمسابقة</h3>
+        </div>
+        <button class="modal-close" id="btn-close-exam-setup" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body setup-body">
+        <div class="setup-section">
+          <h4 class="setup-label">1) اختر نظام اللعب</h4>
+          <div class="mode-cards" id="exam-mode-cards">
+            <button type="button" class="mode-card active" data-mode="solo">
+              <span class="mode-icon">👤</span>
+              <strong>لعب فردي</strong>
+              <small>شخص واحد يحل الـ 10 محطات كاملة (100 سؤال)</small>
+            </button>
+            <button type="button" class="mode-card" data-mode="versus">
+              <span class="mode-icon">⚔️</span>
+              <strong>مسابقة بين شخصين</strong>
+              <small>كل شخص يحل محطة بالتبادل (5 محطات لكل لاعب)</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-section" id="versus-names-section" hidden>
+          <h4 class="setup-label">أسماء المتنافسين</h4>
+          <div class="versus-names-grid">
+            <div class="player-input-box p1">
+              <label for="input-p1-name">🔵 اللاعب الأول (المحطات 1، 3، 5، 7، 9)</label>
+              <input type="text" id="input-p1-name" class="text-input" placeholder="مثال: أحمد" maxlength="24" />
+            </div>
+            <div class="player-input-box p2">
+              <label for="input-p2-name">🟠 اللاعب الثاني (المحطات 2، 4، 6، 8، 10)</label>
+              <input type="text" id="input-p2-name" class="text-input" placeholder="مثال: محمد" maxlength="24" />
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-section">
+          <h4 class="setup-label">2) اختر مؤقت لكل سؤال</h4>
+          <div class="timer-chips" id="exam-timer-chips">
+            <button type="button" class="timer-chip" data-seconds="10">10 ثوانٍ</button>
+            <button type="button" class="timer-chip" data-seconds="15">15 ثانية</button>
+            <button type="button" class="timer-chip" data-seconds="20">20 ثانية</button>
+            <button type="button" class="timer-chip active" data-seconds="30">30 ثانية</button>
+            <button type="button" class="timer-chip" data-seconds="45">45 ثانية</button>
+            <button type="button" class="timer-chip" data-seconds="60">دقيقة (60 ث)</button>
+            <button type="button" class="timer-chip" data-seconds="0">بدون مؤقت</button>
+          </div>
+          <p class="setup-note" id="exam-setup-note">
+            📌 كل محطة تضم 10 أسئلة متنوعة: 4 اختياري + 2 صح أم خطأ + 2 صوّب الخطأ + 2 أكمل.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btn-cancel-exam-setup">إلغاء</button>
+        <button class="btn btn-primary" id="btn-start-exam-confirmed">🚀 ابدأ الآن!</button>
       </div>
     </div>
   </div>
