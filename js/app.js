@@ -21,6 +21,9 @@
 
   // ==================== STATE ====================
   let state = loadState();
+  const validIds = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.id)));
+  state.solved = Object.fromEntries(Object.entries(state.solved).filter(([id]) => validIds.has(id)));
+  state.mistakes = state.mistakes.filter((id) => validIds.has(id));
   let session = {
     mode: 'lesson', // 'lesson' | 'marathon' | 'mistakes'
     lessonId: null,
@@ -955,6 +958,22 @@
     if (cur) dotsWrap.scrollTop += cur.getBoundingClientRect().top - dotsWrap.getBoundingClientRect().top - 40;
   }
 
+  window.App = {
+    LESSONS, state: () => state, summary: openSummaryModal,
+    practice(questions, title) {
+      if (!questions.length) return;
+      stopQuestionTimer();
+      session = { mode: 'mistakes', lessonId: null, filterType: 'all', questions, currentIndex: 0, combo: 0, sessionXp: 0, results: {} };
+      resetStationUi();
+      $('#quiz-mode-badge').textContent = 'تدريب';
+      $('#quiz-lesson-title').textContent = title;
+      ['#btn-open-map', '#btn-open-summary', '#type-filters', '#completion-card'].forEach((s) => { $(s).hidden = true; });
+      $('#question-stage').hidden = false;
+      showView('view-quiz');
+      renderQuestion();
+    }
+  };
+
   function renderQuestion() {
     const total = session.questions.length;
     if (!total) {
@@ -965,6 +984,9 @@
 
     const q = session.questions[session.currentIndex];
     const existing = session.results[q.id];
+    if (session.mode !== 'marathon') {
+      try { localStorage.setItem('fx-last', JSON.stringify({ ids: session.questions.map((x) => x.id), i: session.currentIndex })); } catch {}
+    }
 
     $('#q-current-num').textContent = session.currentIndex + 1;
     $('#q-total-num').textContent = total;
@@ -1250,7 +1272,7 @@
       const ev = res.essayEval;
       const pct = ev ? Math.round(ev.ratio * 100) : 0;
       bodyHtml += `
-        <p class="feedback-detail">نسبة تطابق أفكارك مع عناصر الإجابة النموذجية: <strong>${pct}%</strong> (${ev.hitCount} من ${ev.total} عناصر)</p>
+        <p class="feedback-detail">تقييم مبدئي بالكلمات المفتاحية (قارن إجابتك بالنموذجية). نسبة تطابق أفكارك مع عناصر الإجابة النموذجية: <strong>${pct}%</strong> (${ev.hitCount} من ${ev.total} عناصر)</p>
         <div class="concept-checklist">
           ${ev.breakdown.map((c) => `
             <span class="concept-pill ${c.matched ? 'hit' : 'miss'}">
