@@ -33,5 +33,24 @@ const T={
  [0,1].forEach(c=>mix(chosen).forEach(p=>{const b=btn(p[c],()=>{if(c===0){first?.[0].classList.remove('on');first=[b,p];b.classList.add('on')}else if(first){if(first[1]===p){b.disabled=first[0].disabled=true;first[0].classList.remove('on');first=null;$(o,'.m').textContent=++done===5?'🎉 ممتاز!':'✅ صح'}else $(o,'.m').textContent='❌ حاول تاني'}});cols[c].append(b)}))},
 '📈 رسوم بيانية'(){const C=[['إنتاج البترول حسب المنطقة %',[['خليج السويس',72.7],['سيناء',20.5],['الصحراء الغربية',3.8],['الصحراء الشرقية',3.5]]],['استهلاك المشتقات حسب القطاع %',[['الكهرباء',29.2],['الصناعة',20.9]]],['إنتاج البترول (مليون طن)',[['1952م',2.4],['1997/1998م',40]]],['إنتاج الغاز عام 1986م %',[['أبو ماضي',38.4],['أبو قير البحري',28.1]]]];
  box('📈 أرقام من الدروس',C.map(([t,d])=>{const m=t.includes('%')?100:Math.max(...d.map(x=>x[1]));return `<h4>${t}</h4>`+d.map(([n,v])=>`<div class="fx-row" title="${n}: ${v}"><span>${n}</span><progress max="${m}" value="${v}"></progress><b>${v}</b></div>`).join('')}).join(''))}};
+T['🕰️ الخط الزمني']=()=>{const E=[[1856,'أول خط سكة حديد: القاهرة – الإسكندرية',9],[1858,'خط القاهرة – السويس',9],[1897,'اكتشاف الفوسفات في مصر',3],[1909,'بدء إنتاج الفوسفات من أم الحويطات',3],[1954,'البدء في مصنع الحديد والصلب بالتبين',2],[1956,'بدء استغلال حديد أسوان',2],[1967,'حقل غاز أبو ماضي',7],[1969,'حقل أبو قير البحري',7],[1971,'حقل أبو الغراديق، وإنشاء السد العالي',7],[1979,'التوقف المؤقت لإنتاج حديد أسوان',2],[1984,'اكتشاف جبس جمسة',4],[2015,'اتفاق محطة الضبعة النووية',8],[2017,'بدء تنفيذ محطة الضبعة',8],[2019,'اكتشافات حققت الاكتفاء الذاتي من البترول والغاز',7]];
+ const o=box('🕰️ دوس على السنة','<div class="fx-line"></div>'),d=$(o,'.fx-line');
+ E.forEach(([y,x,id])=>{const b=btn(y+'م',()=>{if(p.hidden){p.hidden=false}else p.hidden=true}),p=el('div');p.hidden=true;p.append(el('p','',x),btn('📖 ملخص الدرس',()=>{o.remove();A.summary(id)}));d.append(b,p)})};
+T['📝 ورقة امتحان']=()=>{const o=box('📝 ورقة امتحان',pick(1).replace('>','><option value="0">كل الدروس</option>')+'<div class="fx-paper"></div>');o.classList.add('fx-print');const sel=$(o,'select'),d=$(o,'.fx-paper');
+ const make=()=>{const pool=+sel.value?all.filter(x=>x.l.id===+sel.value):all;
+  // [النوع، عنوان القسم، العدد، درجة السؤال] والمجموع 50
+  const S=[['mcq','اختر الإجابة الصحيحة',10,2],['tf','ضع علامة (✓) أو (✗)',6,2],['correct','صوّب ما تحته خط',3,2],['fill','أكمل العبارات الآتية',3,2],['essay','السؤال المقالي',1,6]]
+   .map(([k,name,n,m])=>({k,name,m,qs:mix(pool.filter(x=>x.q.type===k)).slice(0,n).map(x=>x.q)})).filter(s=>s.qs.length);
+  const total=S.reduce((a,s)=>a+s.m*s.qs.length,0),ord=['الأول','الثاني','الثالث','الرابع','الخامس'],dots='<div class="dots"></div>';
+  const prompt=q=>q.type==='correct'?q.prompt.replace(/\{\{err:([^}]+)\}\}/g,'<u>$1</u>'):text(q.prompt);
+  const body=q=>q.type==='mcq'?`<div class="opts">${q.options.map((x,i)=>`<span>${'أبجد'[i]}) ${x}</span>`).join('')}</div>`:q.type==='tf'||q.type==='fill'?'':q.type==='correct'?'<p>الصواب: ........................................</p>':dots.repeat(6);
+  const head=(s,i)=>`<h4><span>السؤال ${ord[i]}: ${s.name}</span><span>${s.m*s.qs.length} درجة</span></h4>`;
+  d.innerHTML=`<header><h3>امتحان الدراسات الاجتماعية</h3><p>الصف الثالث الثانوي الفني</p><p>${sel.options[sel.selectedIndex].text}</p></header>
+  <table><tr><td>الاسم:</td><td>الفصل:</td></tr><tr><td>التاريخ:</td><td>الدرجة: ........ / ${total}</td></tr></table>
+  ${S.map((s,i)=>`<section>${head(s,i)}<ol>${s.qs.map(q=>`<li>${prompt(q)}${s.k==='tf'?' <b>(&emsp;&emsp;)</b>':''}${body(q)}</li>`).join('')}</ol></section>`).join('')}
+  <p class="end">انتهت الأسئلة، مع التمنيات بالتوفيق</p>
+  <div class="fx-key"><h3>نموذج الإجابة</h3>${S.map((s,i)=>`<section>${head(s,i)}<ol>${s.qs.map(q=>`<li>${q.type==='mcq'?'أبجد'[q.answer]+') ':''}${answer(q)}</li>`).join('')}</ol></section>`).join('')}</div>`};
+ sel.value='0';sel.onchange=make;$(o,'.modal-body').prepend(btn('🔀 أسئلة تانية',make),btn('🖨️ طباعة / PDF',()=>print()));make()};
+
 const wrap=el('div','fx-btns');Object.entries(T).forEach(([n,f])=>wrap.append(btn(n,f)));document.querySelector('.fx-bar').append(wrap);
 })();
