@@ -40,6 +40,7 @@ function game(id){let i=0,score=0,miss=false;const l=L.find(x=>x.id===id),places
  const s=o.querySelector('svg');s.onclick=pick;s.onkeydown=e=>{if(e.key==='Enter')pick(e)}}
 const current=()=>L.find(l=>l.title===$('#quiz-lesson-title').textContent)?.id;
 const gb=el('button','btn btn-map','📍 لعبة الخريطة');$('#btn-open-summary').before(gb);gb.onclick=()=>game(current()||1);
+window.FX={box,el,get,put,all,row};
 const acts={
 big:()=>zoom(.1),small:()=>zoom(-.1),
 resume(){const s=get('fx-last');if(!s)return box('لسه ما بدأتش','<p>افتح أي درس، وبعدها هتقدر تكمّل من هنا.</p>');

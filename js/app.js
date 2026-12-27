@@ -1177,7 +1177,7 @@
       session.sessionXp += diff;
     }
 
-    state.solved[q.id] = status;
+    state.solved[q.id] = status; window.onAnswer?.(q.id, status);
 
     // Mistakes bank management
     if (status === 'wrong') {
@@ -1303,7 +1303,7 @@
     if (acceptBtn) {
       acceptBtn.addEventListener('click', () => {
         res.status = 'correct';
-        state.solved[q.id] = 'correct';
+        state.solved[q.id] = 'correct'; window.onAnswer?.(q.id, 'correct');
         state.mistakes = state.mistakes.filter((id) => id !== q.id);
         state.xp += 10;
         session.sessionXp += 10;

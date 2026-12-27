@@ -2267,3 +2267,6 @@ body.dark .btn-map { color: #67e8f9; background: rgba(8,145,178,.14); border-col
 .fx-map{width:100%}.fx-map path{fill:var(--amber-soft);stroke:var(--amber)}.fx-map circle{fill:var(--primary);cursor:pointer}.fx-map circle.ok{fill:var(--success)}
 .fx-cert{text-align:center;border:6px double var(--amber);padding:24px;margin-bottom:12px}#fx-qr img{margin:auto;border:8px solid #fff}
 @media print{body:has(.fx-cert) > :not(.modal-overlay),body:has(#summary-modal:not([hidden])) > :not(#summary-modal){display:none!important}.modal-overlay{position:static!important;background:none!important}.modal-dialog{max-height:none!important;box-shadow:none!important}.modal-body{overflow:visible!important;max-height:none!important}.modal-footer,.modal-close,.fx-cert~button{display:none!important}}
+.fx-card{min-height:140px;display:grid;place-items:center;text-align:center;border:2px solid var(--primary);border-radius:16px;padding:16px;margin:12px 0;cursor:pointer}
+.fx-match{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fx-match>div{display:grid;gap:8px;align-content:start}.fx-match .on{outline:3px solid var(--primary)}
+@media print{body:has(.fx-print) > :not(.fx-print){display:none!important}.fx-print .btn{display:none!important}}
