@@ -56,7 +56,7 @@
             هنا ملخص أول <strong>10 دروس</strong> في المنهج داخل قالب تفاعلي شيّق يجمع بين
             <strong>الاختياري، صح وخطأ، صوّب الخطأ، أكمل، والأسئلة المقالية (بم تفسر / ما النتائج / دلل / قارن)</strong>
             مع تقييم فوري ذكي لإجابتك ونقاط خبرة ومستويات! والامتحان الشامل عبارة عن <strong>10 محطات (10 أسئلة لكل محطة)</strong>
-            بمؤقت قابل للضبط من <strong>10 ثوانٍ إلى دقيقة</strong>، وإمكانية اللعب <strong>فردياً أو مسابقة بين شخصين</strong> (كل شخص يحل محطة).
+            بمؤقت قابل للضبط من <strong>10 ثوانٍ إلى دقيقة</strong>، وإمكانية اللعب <strong>فردياً أو مسابقة بين شخصين</strong> (كل متسابق ياخد سؤال بالدور).
           </p>
 
           <div class="hero-actions">
@@ -66,6 +66,7 @@
             <button class="btn btn-primary" id="btn-marathon">
               <span>⚡</span> ابدأ الامتحان الشامل / المسابقة
             </button>
+            <a class="btn btn-secondary" href="exams.html" style="text-decoration:none"><span>📚</span> امتحانات السنوات السابقة</a>
             <button class="btn btn-secondary" id="btn-mistakes">
               <span>🎯</span> بنك الأخطاء للمراجعة (<span id="mistakes-count">0</span>)
             </button>
@@ -295,7 +296,7 @@
             <button type="button" class="mode-card" data-mode="versus">
               <span class="mode-icon">⚔️</span>
               <strong>مسابقة بين شخصين</strong>
-              <small>كل شخص يحل محطة بالتبادل (5 محطات لكل لاعب)</small>
+              <small>كل متسابق ياخد سؤال بالدور (50 سؤال لكل لاعب)</small>
             </button>
           </div>
         </div>
@@ -304,11 +305,11 @@
           <h4 class="setup-label">أسماء المتنافسين</h4>
           <div class="versus-names-grid">
             <div class="player-input-box p1">
-              <label for="input-p1-name">🔵 اللاعب الأول (المحطات 1، 3، 5، 7، 9)</label>
+              <label for="input-p1-name">🔵 اللاعب الأول (الأسئلة 1، 3، 5، 7، 9)</label>
               <input type="text" id="input-p1-name" class="text-input" placeholder="مثال: أحمد" maxlength="24" />
             </div>
             <div class="player-input-box p2">
-              <label for="input-p2-name">🟠 اللاعب الثاني (المحطات 2، 4، 6، 8، 10)</label>
+              <label for="input-p2-name">🟠 اللاعب الثاني (الأسئلة 2، 4، 6، 8، 10)</label>
               <input type="text" id="input-p2-name" class="text-input" placeholder="مثال: محمد" maxlength="24" />
             </div>
           </div>

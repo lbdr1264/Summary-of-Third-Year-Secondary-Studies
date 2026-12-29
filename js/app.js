@@ -444,7 +444,7 @@
 
   // ==================== STATIONS EXAM (الامتحان الشامل بالمحطات) ====================
   // كل درس = محطة. كل محطة: 10 أسئلة متنوعة + تقييم خاص بها. في النهاية تقرير شامل.
-  // يدعم: اللعب الفردي، أو مسابقة بين شخصين (كل شخص يحل محطة بالتبادل)، مع مؤقت لكل سؤال (10 إلى 60 ثانية).
+  // يدعم: اللعب الفردي، أو مسابقة بين شخصين (كل متسابق ياخد سؤال بالتبادل)، مع مؤقت لكل سؤال (10 إلى 60 ثانية).
   const STATION_PLAN = [['mcq', 4], ['tf', 2], ['correct', 2], ['fill', 2]];
   let timerInterval = null;
   let timerRemaining = 0;
@@ -514,30 +514,35 @@
     $('#exam-setup-modal').hidden = false;
   }
 
-  function getStationOwner(idx) {
-    return session.versus ? (idx % 2) : null;
+  // المسابقة: كل متسابق ياخد سؤال بالتبادل
+  function getQuestionOwner(qIdx) {
+    return qIdx % 2;
+  }
+
+  function playerTag(i) {
+    return `${i === 0 ? '🔵' : '🟠'} ${session.players[i].name}`;
+  }
+
+  function tallyPlayer(ownerIdx) {
+    const t = { correct: 0, total: 0, xp: 0 };
+    session.questions.forEach((q, i) => {
+      if (getQuestionOwner(i) !== ownerIdx) return;
+      const r = session.results[q.id];
+      t.total += 1;
+      if (!r) return;
+      if (r.status === 'correct') t.correct += 1;
+      t.xp += r.xp || 0;
+    });
+    return t;
   }
 
   function getPlayerStats(ownerIdx) {
-    let correct = 0;
-    let total = 0;
-    let xp = 0;
-    let stationsDone = 0;
-    session.stations.forEach((st, i) => {
-      if (i % 2 === ownerIdx && st.evaluation) {
-        correct += st.evaluation.correct;
-        total += st.evaluation.total;
-        xp += st.evaluation.xp;
-        stationsDone += 1;
-      }
-    });
+    const sum = { correct: 0, total: 0, xp: 0 };
+    const add = (t) => { sum.correct += t.correct; sum.total += t.total; sum.xp += t.xp; };
+    session.stations.forEach((st) => { if (st.evaluation) add(st.evaluation.players[ownerIdx]); });
     // Include current in-progress station
-    if (session.versus && !session.finalShown && session.stationIdx % 2 === ownerIdx && !session.stations[session.stationIdx].evaluation) {
-      const vals = session.questions.map((q) => session.results[q.id]).filter(Boolean);
-      correct += vals.filter((r) => r.status === 'correct').length;
-      xp += session.sessionXp;
-    }
-    return { correct, total, xp, stationsDone };
+    if (!session.finalShown && !session.stations[session.stationIdx].evaluation) add(tallyPlayer(ownerIdx));
+    return sum;
   }
 
   function renderScoreboard() {
@@ -550,12 +555,12 @@
     board.hidden = false;
     const p1 = getPlayerStats(0);
     const p2 = getPlayerStats(1);
-    const curOwner = session.finalShown ? -1 : (session.stationIdx % 2);
+    const curOwner = session.finalShown || session.stations[session.stationIdx].evaluation ? -1 : getQuestionOwner(session.currentIndex);
     board.innerHTML = `
       <div class="comp-player-card p1${curOwner === 0 ? ' active' : ''}">
         <div class="comp-player-info">
           <span class="comp-player-name">🔵 ${escapeHtml(session.players[0].name)}${curOwner === 0 ? ' • دوره الآن' : ''}</span>
-          <span class="comp-player-sub">المحطات: ${p1.stationsDone}/5 • نقاط: ${p1.xp}</span>
+          <span class="comp-player-sub">أسئلة: ${p1.total} • نقاط: ${p1.xp}</span>
         </div>
         <span class="comp-player-score">${p1.correct}</span>
       </div>
@@ -563,7 +568,7 @@
       <div class="comp-player-card p2${curOwner === 1 ? ' active' : ''}">
         <div class="comp-player-info">
           <span class="comp-player-name">🟠 ${escapeHtml(session.players[1].name)}${curOwner === 1 ? ' • دوره الآن' : ''}</span>
-          <span class="comp-player-sub">المحطات: ${p2.stationsDone}/5 • نقاط: ${p2.xp}</span>
+          <span class="comp-player-sub">أسئلة: ${p2.total} • نقاط: ${p2.xp}</span>
         </div>
         <span class="comp-player-score">${p2.correct}</span>
       </div>
@@ -649,9 +654,8 @@
     session.sessionXp = 0;
     session.results = {};
 
-    const owner = getStationOwner(idx);
-    const ownerTag = owner !== null ? ` • دور ${session.players[owner].name}` : '';
-    $('#quiz-mode-badge').textContent = `📍 المحطة ${idx + 1} من ${session.stations.length}${ownerTag}`;
+    session.combos = [0, 0];
+    $('#quiz-mode-badge').textContent = `📍 المحطة ${idx + 1} من ${session.stations.length}`;
     $('#quiz-lesson-title').textContent = `${st.icon} ${st.number}: ${st.title}`;
     $('#completion-card').hidden = true;
     $('#question-stage').hidden = false;
@@ -675,10 +679,7 @@
       if (i === session.stationIdx && !session.finalShown) node.classList.add('current');
       if (st.evaluation) node.classList.add('done', stationGrade(st.evaluation.percent).cls);
       node.title = `${st.number}: ${st.title}`;
-      const ownerHtml = session.versus
-        ? `<span class="station-owner-pill ${i % 2 === 0 ? 'p1' : 'p2'}">${escapeHtml(session.players[i % 2].name)}</span>`
-        : '';
-      node.innerHTML = `<span class="station-dot">${st.evaluation ? stationGrade(st.evaluation.percent).emoji : i + 1}</span><span class="station-name">${escapeHtml(st.title)}</span>${ownerHtml}`;
+      node.innerHTML = `<span class="station-dot">${st.evaluation ? stationGrade(st.evaluation.percent).emoji : i + 1}</span><span class="station-name">${escapeHtml(st.title)}</span>`;
       track.appendChild(node);
     });
   }
@@ -696,7 +697,7 @@
       correct, partial, total, percent,
       stars: grade.stars,
       xp: session.sessionXp,
-      owner: getStationOwner(session.stationIdx),
+      players: session.versus ? [tallyPlayer(0), tallyPlayer(1)] : null,
       wrongIds: session.questions.filter((q) => !session.results[q.id] || session.results[q.id].status !== 'correct').map((q) => q.id)
     };
     renderStationEvaluation(session.stationIdx);
@@ -706,15 +707,13 @@
     $('#station-actions').innerHTML = html;
   }
 
-  function renderStationEvaluation(idx) {
+  function renderStationEvaluation(idx, quiet = false) {
     const st = session.stations[idx];
     const ev = st.evaluation;
     const grade = stationGrade(ev.percent);
     let nextIdx = session.stations.findIndex((x, i) => i > idx && !x.evaluation);
     if (nextIdx === -1) nextIdx = session.stations.findIndex((x, i) => i !== idx && !x.evaluation);
     const next = nextIdx === -1 ? null : session.stations[nextIdx];
-    const curOwner = getStationOwner(idx);
-    const nextOwner = next ? getStationOwner(nextIdx) : null;
 
     session.finalShown = false;
     renderScoreboard();
@@ -725,34 +724,36 @@
     $('.completion-metrics').hidden = false;
 
     $('#completion-emoji').textContent = grade.emoji;
-    $('#completion-title').textContent = curOwner !== null
-      ? `تقييم محطة ${session.players[curOwner].name} (${idx + 1}): ${grade.label}`
-      : `تقييم المحطة ${idx + 1}: ${grade.label}`;
+    $('#completion-title').textContent = `تقييم المحطة ${idx + 1}: ${grade.label}`;
     $('#completion-sub').textContent = `${st.number} — ${st.title}`;
     $('#comp-score').textContent = `${ev.correct} / ${ev.total}`;
     $('#comp-percent').textContent = `${ev.percent}%`;
     $('#comp-xp').textContent = `+${ev.xp}`;
-    if (ev.percent >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
+    if (!quiet && ev.percent >= 60) { launchConfetti(); if (window.SoundFX) window.SoundFX.celebrate(); }
 
     const stars = '⭐'.repeat(grade.stars) + '☆'.repeat(3 - grade.stars);
     let html = `<div class="station-stars" aria-label="${grade.stars} من 3 نجوم">${stars}</div>`;
-    if (session.versus && next && nextOwner !== null) {
-      const icon = nextOwner === 0 ? '🔵' : '🟠';
-      html += `<div class="handoff-banner">🔄 سلّم الجهاز الآن إلى <strong>${icon} ${escapeHtml(session.players[nextOwner].name)}</strong> لبدء المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}</div>`;
+    if (session.versus && ev.players) {
+      const line = ev.players.map((p, i) => `<strong>${escapeHtml(playerTag(i))}</strong>: ${p.correct}/${p.total}`).join(' • ');
+      html += `<div class="handoff-banner">${line}${next ? `<br>🔄 السؤال الجاي لـ <strong>${escapeHtml(playerTag(0))}</strong>` : ''}</div>`;
     }
     if (ev.percent < 70) html += `<div class="station-advice">📖 ننصحك بمراجعة بطاقة تلخيص هذا الدرس قبل أن تكمل.</div>`;
     html += `<div class="station-btns">`;
     html += `<button class="btn btn-secondary" data-act="summary" data-id="${st.lessonId}">📖 ملخص المحطة</button>`;
     html += `<button class="btn btn-ghost" data-act="retry" data-idx="${idx}">🔁 أعد المحطة</button>`;
     if (next) {
-      const nextBtnText = nextOwner !== null
-        ? `🚀 ابدأ دور ${escapeHtml(session.players[nextOwner].name)} (محطة ${nextIdx + 1})`
-        : `🚀 المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}`;
+      const nextBtnText = `🚀 المحطة ${nextIdx + 1}: ${escapeHtml(next.title)}`;
       html += `<button class="btn btn-amber" data-act="next" data-idx="${nextIdx}">${nextBtnText}</button>`;
     } else {
       html += `<button class="btn btn-amber" data-act="final">📊 ${session.versus ? 'إعلان الفائز والتقرير الشامل' : 'التقرير الشامل'}</button>`;
     }
+    if (session.versus) html += `<button class="btn btn-ghost" data-act="names">✏️ تغيير أسماء المتسابقين</button>`;
     html += `</div>`;
+    if (session.versus) {
+      html += `<div id="rename-box" class="versus-names-grid" hidden>` + session.players.map((p, i) =>
+        `<div class="player-input-box p${i + 1}"><label for="rename-p${i + 1}">${i === 0 ? '🔵 اللاعب الأول' : '🟠 اللاعب الثاني'}</label><input type="text" id="rename-p${i + 1}" class="text-input" maxlength="24" value="${escapeHtml(p.name).replace(/"/g, '&quot;')}" /></div>`
+      ).join('') + `<button class="btn btn-primary" data-act="savenames" data-idx="${idx}">💾 حفظ الأسماء</button></div>`;
+    }
     setActions(html);
 
     $('#btn-retry-lesson').hidden = true;
@@ -797,12 +798,12 @@
           <div class="vs-final-card p1${winnerIdx === 0 ? ' winner' : ''}">
             <h4>🔵 ${escapeHtml(session.players[0].name)}${winnerIdx === 0 ? ' 🏆' : ''}</h4>
             <div class="vs-big">${p1.correct} / ${p1.total}</div>
-            <small>الدقة: ${p1Pct}% • النقاط: ${p1.xp} • المحطات: ${p1.stationsDone}/5</small>
+            <small>الدقة: ${p1Pct}% • النقاط: ${p1.xp} </small>
           </div>
           <div class="vs-final-card p2${winnerIdx === 1 ? ' winner' : ''}">
             <h4>🟠 ${escapeHtml(session.players[1].name)}${winnerIdx === 1 ? ' 🏆' : ''}</h4>
             <div class="vs-big">${p2.correct} / ${p2.total}</div>
-            <small>الدقة: ${p2Pct}% • النقاط: ${p2.xp} • المحطات: ${p2.stationsDone}/5</small>
+            <small>الدقة: ${p2Pct}% • النقاط: ${p2.xp} </small>
           </div>
         </div>
       `;
@@ -821,16 +822,13 @@
 
     const rows = session.stations.map((s, i) => {
       const e = s.evaluation;
-      const ownerTag = session.versus
-        ? `<span class="rep-owner ${i % 2 === 0 ? 'p1' : 'p2'}">${escapeHtml(session.players[i % 2].name)}</span>`
-        : '';
       if (!e) {
-        return `<div class="rep-row rep-pending"><span class="rep-num">${i + 1}</span><span class="rep-title">${escapeHtml(s.title)}${ownerTag}</span><span class="rep-pct">لم تُنجز</span><button class="btn btn-ghost btn-sm" data-act="start" data-idx="${i}">ابدأ</button></div>`;
+        return `<div class="rep-row rep-pending"><span class="rep-num">${i + 1}</span><span class="rep-title">${escapeHtml(s.title)}</span><span class="rep-pct">لم تُنجز</span><button class="btn btn-ghost btn-sm" data-act="start" data-idx="${i}">ابدأ</button></div>`;
       }
       const g = stationGrade(e.percent);
       return `<div class="rep-row ${g.cls}">
         <span class="rep-num">${i + 1}</span>
-        <span class="rep-title">${escapeHtml(s.title)}${ownerTag}<small>${e.correct}/${e.total} صحيحة • ${g.label}</small></span>
+        <span class="rep-title">${escapeHtml(s.title)}<small>${e.correct}/${e.total} صحيحة • ${g.label}</small></span>
         <span class="rep-bar"><span style="width:${e.percent}%"></span></span>
         <span class="rep-pct">${e.percent}%</span>
         <button class="btn btn-ghost btn-sm" data-act="retry" data-idx="${i}">${e.percent < 70 ? '🔁 أعد' : 'إعادة'}</button>
@@ -875,6 +873,11 @@
       st.questions = buildStationQuestions(LESSONS.find((l) => l.id === st.lessonId));
       st.evaluation = null;
       beginStation(idx, true);
+    } else if (act === 'names') {
+      $('#rename-box').hidden = !$('#rename-box').hidden;
+    } else if (act === 'savenames') {
+      session.players = session.players.map((p, i) => ({ name: $(`#rename-p${i + 1}`).value.trim() || p.name }));
+      renderStationEvaluation(idx, true);
     } else if (act === 'final') {
       renderFinalReport();
     } else if (act === 'setup') {
@@ -1143,13 +1146,24 @@
       feedbackBox.hidden = true;
       startQuestionTimer(q);
     }
-    if (session.mode === 'marathon' && session.versus) renderScoreboard();
+    if (session.mode === 'marathon' && session.versus) {
+      const turn = getQuestionOwner(session.currentIndex);
+      $('#quiz-mode-badge').textContent = `📍 المحطة ${session.stationIdx + 1} من ${session.stations.length} • دور ${playerTag(turn)}`;
+      if (existing && session.currentIndex < total - 1) btnNext.textContent = `سلّم لـ ${playerTag(getQuestionOwner(session.currentIndex + 1))} ⬅️`;
+      const streak = session.combos[turn];
+      $('#combo-badge').hidden = streak < 2;
+      $('#combo-val').textContent = streak;
+      renderScoreboard();
+    }
   }
 
   // ==================== EVALUATION HANDLERS ====================
   function recordEvaluation(q, status, userAnswer, extra = {}) {
     stopQuestionTimer();
     let earnedXp = 0;
+    const versus = session.mode === 'marathon' && session.versus;
+    const turn = versus ? getQuestionOwner(session.currentIndex) : 0;
+    if (versus) session.combo = session.combos[turn];
     if (status === 'correct') {
       session.combo += 1;
       const bonus = session.combo >= 3 ? 5 : 0;
@@ -1165,6 +1179,8 @@
       state.currentStreak = 0;
       if (window.SoundFX) window.SoundFX.wrong();
     }
+
+    if (versus) session.combos[turn] = session.combo;
 
     // Only award XP if not previously solved as 'correct' OR if upgrading from wrong/partial
     const prevSolved = state.solved[q.id];
